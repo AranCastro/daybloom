@@ -9,6 +9,7 @@ import { Appearance, AppState as RNAppState, Platform } from 'react-native';
 import { ReducedMotionConfig, ReduceMotion } from 'react-native-reanimated';
 
 import { BloomToast } from '@/components/garden';
+import { OpenOnCharge } from '@/components/desk/open-on-charge';
 import { LockGate } from '@/components/lock-screen';
 import { SaveFailedBanner } from '@/components/save-failed-banner';
 import { usePhonePortrait } from '@/hooks/use-phone-portrait';
@@ -113,9 +114,11 @@ export default function RootLayout() {
         <Stack.Screen name="routines" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="routine/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="thottam" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="desk-clock" options={{ statusBarHidden: true, navigationBarHidden: true, contentStyle: { backgroundColor: '#000000' } }} />
         <Stack.Screen name="send-flower" options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="game/[id]" options={{ animation: 'fade_from_bottom', gestureEnabled: false }} />
       </Stack>
+      <OpenOnCharge />
       <BloomToast />
       <SaveFailedBanner />
       <LockGate />

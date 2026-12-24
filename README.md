@@ -34,6 +34,17 @@ weather following the phone, and Thottam now says Poo Kolam.
   ticked, "I worked on it today", or a focus session on that task) grows one flower at the task's rare odds, and those
   flowers stay even if the task is unticked later; the full effort reward still comes when the task is finished. On a
   low- or medium-energy day, a big task with open steps stays in the matrix, because only its next step is asked.
+- **4.2: desk clock and 3D art.**
+  - *Desk clock* (`src/app/desk-clock.tsx`, faces in `src/components/desk`): the phone on its side, on a stand or charger.
+    Five faces to swipe through: a flower that opens one petal an hour with a bee as the minute hand, large numerals, the
+    focus timer with a plant that grows, the garden under the sky of the hour, and today's tasks to tick off. Dim red from
+    10 PM to 6 AM. The picture moves a few pixels each minute to spare OLED screens. The screen stays on while charging or
+    while a timer runs, and for ten minutes on battery. With the app lock on, task names are hidden and leaving the clock
+    locks the app. It opens from Today, Focus and Settings, or by itself when charging starts with the app open (a setting,
+    off at first). It does not open from the lock screen.
+  - *3D art:* flowers, moods, sky, plant and numerals are pictures rendered ahead of time (`assets/3d`, about 1.9 MB), so
+    the app carries no 3D engine. To change them, edit `scripts/3d/scene.js`, run `node scripts/3d/render.js <folder>`, then
+    `python3 scripts/3d/pack.py <folder>`, which also writes `src/lib/art.ts`.
 - **4.1: clearer screens.** From a review of every screen at phone, small-phone (320 dp) and tablet sizes, light and dark:
   - *Tab bar:* every tab shows its name, not only the active one.
   - *Today:* the check-in comes first; a "Your day" card (`day-glance`) shows the day's tasks as a ring with flowers and

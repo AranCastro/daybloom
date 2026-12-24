@@ -1,7 +1,7 @@
 {
   "name": "daybloom",
   "main": "index.ts",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "dependencies": {
     "@expo-google-fonts/fraunces": "^0.4.1",
     "@expo-google-fonts/manrope": "^0.4.2",
@@ -10,6 +10,7 @@
     "expo": "~57.0.31",
     "expo-asset": "~57.0.18",
     "expo-audio": "~57.0.5",
+    "expo-battery": "~57.0.3",
     "expo-build-properties": "~57.0.22",
     "expo-constants": "~57.0.19",
     "expo-contacts": "~57.0.8",

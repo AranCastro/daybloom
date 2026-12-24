@@ -5,7 +5,7 @@ import { DimensionValue, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Bud, Flower } from '@/components/flower';
+import { Flower, Plant } from '@/components/flower';
 import { GardenSky } from '@/components/garden-sky';
 import { haptic } from '@/components/games/fx';
 import { Icon, IconName } from '@/components/icons';
@@ -41,7 +41,7 @@ export function GardenBed({ blooms, max = 24, height = 220, onEmpty }: { blooms:
       <GardenSky height={height} />
       {shown.length === 0 ? (
         <View style={styles.empty} pointerEvents="box-none">
-          <Bud size={Math.min(64, height * 0.36)} grow={0.4} />
+          <Plant size={Math.min(96, height * 0.5)} grow={0.3} />
           {/* A light chip: readable over the day sky and the night sky alike. */}
           <Pressable
             disabled={!onEmpty}

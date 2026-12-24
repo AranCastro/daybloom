@@ -154,6 +154,14 @@ export default function Today() {
             </Text>
           </Pressable>
           <Pressable
+            hitSlop={4}
+            accessibilityRole="button"
+            accessibilityLabel="Desk clock"
+            onPress={() => (tap(), router.push('/desk-clock'))}
+            style={[styles.gear, { backgroundColor: t.surface, borderColor: t.line }]}>
+            <Icon name="stand" color={t.text} size={19} />
+          </Pressable>
+          <Pressable
             hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel="Settings"

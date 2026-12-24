@@ -174,6 +174,12 @@ export type AppState = {
   backup: { lastManual?: number; lastAuto?: number; lastRestore?: number; pendingSave?: boolean };
 };
 
+/** Faces of the desk clock, in the order they are swiped through. */
+export const DESK_FACES = ['bloom', 'numerals', 'focus', 'garden', 'day'] as const;
+export type DeskFace = (typeof DESK_FACES)[number];
+export const DESK_FINISHES = ['marigold', 'jasmine', 'kurinji', 'leaf'] as const;
+export type DeskFinish = (typeof DESK_FINISHES)[number];
+
 export type Settings = {
   /** Light or dark look; "system" follows the phone. */
   appearance: 'system' | 'light' | 'dark';
@@ -197,6 +203,12 @@ export type Settings = {
   liveWeather: boolean;
   /** Do Not Disturb during focus sessions (Android): ask each time, always, or never. */
   focusDnd: 'ask' | 'always' | 'never';
+  /** Desk clock: the face shown last, its numeral colour, 24-hour time, dim red at night, open when charging starts. */
+  deskFace: DeskFace;
+  deskFinish: DeskFinish;
+  clock24: boolean;
+  deskNight: boolean;
+  deskOnCharge: boolean;
 };
 
 export type Place = { id: string; name: string; emoji: string; lat?: number; lon?: number; createdAt: number };
@@ -213,7 +225,7 @@ export type Pookalam = {
   createdAt: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { appearance: 'system', haptics: true, reduceMotion: false, weekStart: 0, focusPreset: 'classic', autoBackup: true, widgetTheme: 'system', focusSound: 'off', focusVolume: 0.6, liveWeather: false, focusDnd: 'ask' };
+export const DEFAULT_SETTINGS: Settings = { appearance: 'system', haptics: true, reduceMotion: false, weekStart: 0, focusPreset: 'classic', autoBackup: true, widgetTheme: 'system', focusSound: 'off', focusVolume: 0.6, liveWeather: false, focusDnd: 'ask', deskFace: 'bloom', deskFinish: 'marigold', clock24: false, deskNight: true, deskOnCharge: false };
 
 export type WidgetPrefs = {
   theme: 'auto' | 'light' | 'dark';
