@@ -15,18 +15,46 @@ import { addCustomMood, deleteCustomMood, toggleMoodTag, useAppState } from '@/l
 const EMOJI_CHOICES = ['🙂', '😐', '🥲', '😵‍💫', '🤯', '🥳', '😎', '🤒', '😶', '🫠', '💪', '🌧️'];
 
 /**
- * Twenty feelings as chips, then the user's own (one word and an emoji, added with "＋ Your own";
- * touch and hold one of your own to remove it). The ones that match the day's mood come first.
+ * Closed, it shows the feelings picked for the day. Open, it offers the ones that match the day's
+ * mood, with the rest behind "More feelings", then the user's own (one word and an emoji, added with "＋ Your own";
+ * touch and hold one of your own to remove it).
  */
 export function MoodTagPicker({ day, mood }: { day: string; mood: number }) {
   const t = useTheme();
   const chosen = useAppState((s) => s.moodTags[day]) ?? [];
   const custom = useAppState((s) => s.customMoods);
-  const [open, setOpen] = useState(chosen.length > 0);
+  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
   const [creating, setCreating] = useState(false);
   const first = mood >= 3 ? 'light' : 'heavy';
-  const ordered = [...MOOD_TAGS, ...custom].sort((a, b) => Number(b.tone === first) - Number(a.tone === first));
+  const every = [...MOOD_TAGS, ...custom];
+  const ordered = every.filter((x) => x.tone === first).concat(every.filter((x) => x.tone !== first && (all || chosen.includes(x.id))));
+  const picked = every.filter((x) => chosen.includes(x.id));
   const full = chosen.length >= MAX_TAGS_PER_DAY;
+
+  if (!open && picked.length > 0) {
+    return (
+      <Pressable
+        onPress={() => (tap(), setOpen(true))}
+        accessibilityRole="button"
+        accessibilityLabel={`Feeling ${picked.map((x) => x.label).join(', ')}. Change`}
+        style={styles.wrap}>
+        {picked.map((tag) => (
+          <View key={tag.id} style={[styles.chip, { borderColor: 'transparent', backgroundColor: tag.tone === 'light' ? t.tagWarmSoft : t.tagCoolSoft }]}>
+            <Text variant="bodySm">{tag.emoji}</Text>
+            <Text variant="small" strong color="text">
+              {tag.label}
+            </Text>
+          </View>
+        ))}
+        <View style={[styles.chip, { borderColor: t.line }]}>
+          <Text variant="small" strong color="accent">
+            Edit
+          </Text>
+        </View>
+      </Pressable>
+    );
+  }
 
   if (!open) {
     return (
@@ -79,6 +107,16 @@ export function MoodTagPicker({ day, mood }: { day: string; mood: number }) {
             </Pressable>
           );
         })}
+        {!all && (
+          <Pressable
+            onPress={() => (tap(), setAll(true))}
+            accessibilityRole="button"
+            style={[styles.chip, { borderColor: t.line, borderStyle: 'dashed', backgroundColor: 'transparent' }]}>
+            <Text variant="small" strong color="text">
+              More feelings
+            </Text>
+          </Pressable>
+        )}
         {!creating && custom.length < MAX_CUSTOM_MOODS && (
           <Pressable
             onPress={() => (tap(), setCreating(true))}
@@ -99,6 +137,16 @@ export function MoodTagPicker({ day, mood }: { day: string; mood: number }) {
             if (m && !chosen.includes(m.id)) toggleMoodTag(day, m.id, MAX_TAGS_PER_DAY);
           }}
         />
+      )}
+      {!creating && (
+        <Pressable
+          onPress={() => (tap(), setOpen(false))}
+          accessibilityRole="button"
+          style={[styles.add, { borderColor: t.brand, backgroundColor: t.brand }]}>
+          <Text variant="small" strong style={{ color: t.brandText }}>
+            Done
+          </Text>
+        </Pressable>
       )}
     </Animated.View>
   );
@@ -175,7 +223,7 @@ export function MoodTagRow({ ids, size = 'small' }: { ids: string[] | undefined;
   const tags = (ids ?? []).map((id) => tagOf(id, custom)).filter((x) => !!x);
   if (!tags.length) return null;
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, { justifyContent: 'flex-start' }]}>
       {tags.map((tag) => (
         <View key={tag.id} style={[styles.pill, { backgroundColor: t.surfaceAlt }]}>
           <Text variant={size === 'tiny' ? 'micro' : 'caption'} color="text">
@@ -192,7 +240,7 @@ export function MoodTagRow({ ids, size = 'small' }: { ids: string[] | undefined;
 
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, justifyContent: 'center' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, paddingVertical: 7, borderRadius: Radius.pill, borderWidth: 1 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 9, borderRadius: Radius.pill, borderWidth: 1 },
   pill: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: Radius.pill },
   form: { gap: 10, padding: 12, borderRadius: Radius.md, borderWidth: 1 },
   formRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

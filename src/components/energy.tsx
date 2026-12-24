@@ -10,7 +10,7 @@ import { EnergyLevel, setEnergy, useAppState } from '@/lib/store';
 
 /** `tint` names a status colour, so each level has a light and a dark shade. */
 export const ENERGY: { value: EnergyLevel; label: string; emoji: string; line: string; tint: 'danger' | 'warning' | 'success' }[] = [
-  { value: 1, label: 'Low', emoji: '🪫', line: 'Go easy. The matrix shows Quick tasks only today.', tint: 'danger' },
+  { value: 1, label: 'Low', emoji: '🪫', line: 'Go easy. Bigger tasks stay out of the matrix today.', tint: 'danger' },
   { value: 2, label: 'Medium', emoji: '🔋', line: 'A steady day. Deep work is hidden; pick one thing that matters.', tint: 'warning' },
   { value: 3, label: 'High', emoji: '⚡', line: 'Good energy. Deep work comes first today; try a Deep 50 focus session.', tint: 'success' },
 ];

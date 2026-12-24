@@ -34,6 +34,16 @@ weather following the phone, and Thottam now says Poo Kolam.
   ticked, "I worked on it today", or a focus session on that task) grows one flower at the task's rare odds, and those
   flowers stay even if the task is unticked later; the full effort reward still comes when the task is finished. On a
   low- or medium-energy day, a big task with open steps stays in the matrix, because only its next step is asked.
+- **4.1: clearer screens.** From a review of every screen at phone, small-phone (320 dp) and tablet sizes, light and dark:
+  - *Tab bar:* every tab shows its name, not only the active one.
+  - *Today:* the check-in comes first; a "Your day" card (`day-glance`) shows the day's tasks as a ring with flowers and
+    focus minutes; picked feelings fold to a few chips, with Edit to change them and "More feelings" for the rest.
+  - *Matrix:* a quadrant whose tasks are hidden by today's energy says how many, instead of "No tasks"; an empty one
+    says what belongs there and adds a task to it; due dates read "Tomorrow" or "2 days late"; the last quadrant
+    scrolls clear of the add button.
+  - *Focus:* Start sits right under the session length. *Garden:* white flowers are outlined and stand on a tint.
+  - *Settings:* grouped under headings, with the section names folded away.
+  - Quadrant and circle headings pass 4.5:1 contrast in light mode, and no longer cut off or overlap at 320 dp.
 - **4.0: the stable release.** A full audit (data and sync, routines and reminders, widgets and background work,
   screens) and its fixes:
   - *Sync (GitHub build):* every change is stamped piece by piece (`stamps`: each item by id, each day, each routine

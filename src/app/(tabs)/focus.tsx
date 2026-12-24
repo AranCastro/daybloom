@@ -87,8 +87,9 @@ export default function FocusScreen() {
   const t = useTheme();
   const tabInset = useTabBarInset();
   const reduceMotion = useReduceMotion();
-  const { width } = useWindowDimensions();
-  const ringSize = Math.min(RING, Math.min(width, 520) - Spacing.screen * 2);
+  const { width, height } = useWindowDimensions();
+  // Leaves room for the session choice and Start above the tab bar on an ordinary phone.
+  const ringSize = Math.round(Math.min(RING, Math.min(width, 520) - Spacing.screen * 2, Math.max(240, height * 0.34)));
   const params = useLocalSearchParams<{ task?: string; preset?: string }>();
   const active = useAppState((s) => s.focus.active);
   const sessions = useAppState((s) => s.focus.sessions);
@@ -231,15 +232,6 @@ export default function FocusScreen() {
 
   return (
     <Screen bottomInset={tabInset + 24}>
-      <View style={[styles.top, { justifyContent: 'flex-end' }]}>
-        <View style={[styles.todayPill, { backgroundColor: t.surface, borderColor: t.line }]}>
-          <Icon name="leaf" color={t.success} size={15} />
-          <Text variant="small" strong color="text" style={styles.tabular}>
-            {today.length} today
-          </Text>
-        </View>
-      </View>
-
       {reward ? (
         <RewardView
           reward={reward}
@@ -258,7 +250,15 @@ export default function FocusScreen() {
       ) : (
         <>
           <Animated.View entering={FadeInDown.duration(400)} style={{ gap: 2 }}>
-            <Text variant="label">{active?.kind === 'break' ? 'Break' : 'Focus'}</Text>
+            <View style={styles.top}>
+              <Text variant="label">{active?.kind === 'break' ? 'Break' : 'Focus'}</Text>
+              <View style={[styles.todayPill, { backgroundColor: t.surface, borderColor: t.line }]}>
+                <Icon name="leaf" color={t.success} size={15} />
+                <Text variant="small" strong color="text" style={styles.tabular}>
+                  {today.length} today
+                </Text>
+              </View>
+            </View>
             <Text variant="title">
               {active?.kind === 'break' ? 'Rest your eyes.' : breakOver ? 'Break over.' : active ? 'Growing…' : 'Grow a flower.'}
             </Text>
@@ -322,12 +322,12 @@ export default function FocusScreen() {
               />
             </Svg>
             <View style={[styles.face, { width: faceSize, height: faceSize, backgroundColor: t.surface }]}>
-              <Bud size={92} grow={active?.kind === 'focus' ? progress : 0} />
+              <Bud size={Math.round(faceSize * 0.36)} grow={active?.kind === 'focus' ? progress : 0} />
               <Text variant="display" accessibilityLabel={`${fmtClock(left)} remaining`}>
                 {fmtClock(left)}
               </Text>
               <Text variant="small">
-                {active ? (active.endAt === null ? 'Paused' : active.kind === 'break' ? 'Break' : 'Focus') : `${PRESETS[preset].focus} min focus · ${PRESETS[preset].rest} min break`}
+                {active ? (active.endAt === null ? 'Paused' : active.kind === 'break' ? 'Break' : 'Focus') : `+ ${PRESETS[preset].rest} min break`}
               </Text>
             </View>
           </View>
@@ -341,9 +341,10 @@ export default function FocusScreen() {
               />
               {lowToday && preset === 'gentle' && (
                 <Text variant="small" center>
-                  {lowEnergy && !lowMood ? 'Low energy today: we picked the gentle 15-minute session.' : 'A low day: we picked the gentle 15-minute session.'}
+                  {lowEnergy && !lowMood ? 'Low energy today, so a gentle session.' : 'A low day, so a gentle session.'}
                 </Text>
               )}
+              <Button title={`Start ${PRESETS[preset].focus}-minute focus`} icon="start" onPress={begin} />
               {candidates.length > 0 && (
                 <View style={{ gap: 8 }}>
                   <Text variant="label">Focus on (optional)</Text>
@@ -358,7 +359,7 @@ export default function FocusScreen() {
                           accessibilityRole="radio"
                           accessibilityState={{ selected: on }}
                           accessibilityLabel={`${task.title}, ${q.action}`}
-                          style={[styles.chip, styles.taskChip, { borderColor: on ? t.text : t.line, backgroundColor: on ? t.text : 'transparent' }]}>
+                          style={[styles.chip, styles.taskChip, { borderColor: on ? t.text : t.line, backgroundColor: on ? t.text : t.surface }]}>
                           <View style={[styles.qDot, { backgroundColor: dark ? q.color.dark : q.color.light }]} />
                           <Text variant="small" strong numberOfLines={1} style={{ color: on ? t.background : t.text, maxWidth: 220 }}>
                             {task.title}
@@ -370,7 +371,7 @@ export default function FocusScreen() {
                       <Pressable
                         onPress={() => (tap(), setAllTasks(!allTasks))}
                         accessibilityRole="button"
-                        style={[styles.chip, { borderColor: t.line, borderStyle: 'dashed' }]}>
+                        style={[styles.chip, { borderColor: t.line, borderStyle: 'dashed', backgroundColor: t.surface }]}>
                         <Text variant="small" strong color="accent">
                           {allTasks ? 'Show fewer' : `Show all ${allOpen.length}`}
                         </Text>
@@ -379,7 +380,6 @@ export default function FocusScreen() {
                   </View>
                 </View>
               )}
-              <Button title={`Start ${PRESETS[preset].focus}-minute focus`} icon="play" onPress={begin} />
             </View>
           )}
 
@@ -408,7 +408,7 @@ export default function FocusScreen() {
           {active?.kind === 'focus' && (
             <View style={styles.controls}>
               {active.endAt === null ? (
-                <Button title="Resume" icon="play" onPress={resumeTimer} style={{ flex: 1 }} />
+                <Button title="Resume" icon="start" onPress={resumeTimer} style={{ flex: 1 }} />
               ) : (
                 <Button title="Pause" kind="secondary" onPress={pauseTimer} style={{ flex: 1 }} />
               )}
@@ -565,13 +565,13 @@ function FocusStats({ sessions, garden }: { sessions: FocusSession[]; garden: Bl
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 36 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   todayPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.pill, borderWidth: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
   ringBox: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginVertical: 6 },
   face: { borderRadius: RING, alignItems: 'center', justifyContent: 'center', gap: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: Radius.pill, borderWidth: 1 },
+  chip: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: Radius.pill, borderWidth: 1 },
   taskChip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   qDot: { width: 8, height: 8, borderRadius: 4 },
   dndRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderRadius: Radius.sm, borderWidth: 1 },

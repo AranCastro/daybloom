@@ -23,7 +23,7 @@ export const Colors = {
     accentSoft: '#F8E3D8',
     glowA: '#F3D9C4',
     glowB: '#DCE8DF',
-    tabBar: 'rgba(255,255,255,0.92)',
+    tabBar: 'rgba(255,255,255,0.98)',
     /** Opaque tab bar, for Android: elevation behind a translucent fill shows through it. */
     tabBarSolid: '#FFFFFF',
     /** Raised cards (mood hero, focus reward, badge hero). */
@@ -63,7 +63,7 @@ export const Colors = {
     // Stronger than the light glows: on #12110F a subtle tint disappears entirely.
     glowA: '#4A3121',
     glowB: '#1C3A2E',
-    tabBar: 'rgba(32,30,27,0.94)',
+    tabBar: 'rgba(32,30,27,0.98)',
     tabBarSolid: '#201E1B',
     raised: '#221F1B',
     highlight: 'rgba(255,255,255,0.06)',

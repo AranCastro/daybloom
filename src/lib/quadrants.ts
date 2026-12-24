@@ -10,6 +10,8 @@ export type QuadrantInfo = {
   meaning: string;
   hint: string;
   color: { light: string; dark: string };
+  /** The colour as text on the soft tint or a card: darker in light mode, so it passes 4.5:1. */
+  ink: { light: string; dark: string };
   soft: { light: string; dark: string };
 };
 
@@ -21,6 +23,7 @@ export const QUADRANTS: readonly QuadrantInfo[] = [
     meaning: 'Urgent · Important',
     hint: 'Deadlines and crises. Handle these today.',
     color: { light: '#D65A45', dark: '#F08A74' },
+    ink: { light: '#B03E2A', dark: '#F08A74' },
     soft: { light: '#FBE5DF', dark: '#3A221C' },
   },
   {
@@ -30,6 +33,7 @@ export const QUADRANTS: readonly QuadrantInfo[] = [
     meaning: 'Not urgent · Important',
     hint: 'Growth and long-term goals. Give them a time.',
     color: { light: '#C98A1E', dark: '#EDB65A' },
+    ink: { light: '#865708', dark: '#EDB65A' },
     soft: { light: '#FAEDD3', dark: '#372A16' },
   },
   {
@@ -39,6 +43,7 @@ export const QUADRANTS: readonly QuadrantInfo[] = [
     meaning: 'Urgent · Not important',
     hint: 'Interruptions. Hand off or keep short.',
     color: { light: '#5566D0', dark: '#8D9BEA' },
+    ink: { light: '#4353BD', dark: '#8D9BEA' },
     soft: { light: '#E4E7FA', dark: '#1F2340' },
   },
   {
@@ -48,6 +53,7 @@ export const QUADRANTS: readonly QuadrantInfo[] = [
     meaning: 'Not urgent · Not important',
     hint: 'Nice-to-haves. Drop or park them.',
     color: { light: '#3A9477', dark: '#6CC4A6' },
+    ink: { light: '#24705A', dark: '#6CC4A6' },
     soft: { light: '#DDEFE7', dark: '#17302A' },
   },
 ];
@@ -73,11 +79,11 @@ export function quadrantOf(q: Quadrant): QuadrantInfo {
 
 export type DueTone = 'late' | 'today' | 'soon' | 'later';
 
-/** Short due badge like the reference design: "Today", "1D", "15D", "2D late". */
+/** Short due badge in plain words: "Today", "Tomorrow", "In 5 days", "2 days late". */
 export function dueBadge(due: string | undefined, today: string): { text: string; tone: DueTone } | null {
   if (!due) return null;
   const d = daysBetween(today, due);
-  if (d < 0) return { text: `${-d}D late`, tone: 'late' };
+  if (d < 0) return { text: d === -1 ? '1 day late' : `${-d} days late`, tone: 'late' };
   if (d === 0) return { text: 'Today', tone: 'today' };
-  return { text: `${d}D`, tone: d <= 2 ? 'soon' : 'later' };
+  return { text: d === 1 ? 'Tomorrow' : `In ${d} days`, tone: d <= 2 ? 'soon' : 'later' };
 }

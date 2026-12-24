@@ -132,7 +132,9 @@ export default function Journey() {
             const f = flowerOf(b.flower);
             return (
               <View key={b.id} style={styles.latest}>
-                <Flower kind={f} size={34} />
+                <View style={[styles.disc, { backgroundColor: t.successSoft }]}>
+                  <Flower kind={f} size={34} />
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text variant="bodySm" strong color="text">
                     {f.name}
@@ -154,7 +156,9 @@ export default function Journey() {
           {FLOWERS.map((f) =>
             kinds.has(f.id) ? (
               <View key={f.id} style={styles.collCell}>
-                <Flower kind={f} size={40} />
+                <View style={[styles.disc, { backgroundColor: t.successSoft }]}>
+                  <Flower kind={f} size={42} />
+                </View>
                 <Text variant="micro" numberOfLines={1}>
                   {f.name}
                 </Text>
@@ -336,8 +340,9 @@ const styles = StyleSheet.create({
   wayIcon: { width: 38, height: 38, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   latest: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
   collection: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
-  collCell: { width: '25%', alignItems: 'center', gap: 2 },
-  locked: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  collCell: { width: '25%', alignItems: 'center', gap: 4 },
+  disc: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  locked: { width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   stats: { flexDirection: 'row', gap: 12 },
   badgeHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   badgeRow: { flexDirection: 'row', gap: 10, marginTop: 4 },

@@ -116,7 +116,7 @@ function Tile({ label, blurb, icon, tint, on, onPress, dark }: { label: string; 
       <View style={[styles.iconBubble, { backgroundColor: on ? tint : tint + '26' }]}>
         <Icon name={icon} color={on ? inkOn(tint) : tint} size={22} />
       </View>
-      <Text variant="caption" strong numberOfLines={2} style={{ color: t.text, textAlign: 'center' }}>
+      <Text variant="caption" strong numberOfLines={2} maxFontSizeMultiplier={1.3} style={{ color: t.text, textAlign: 'center' }}>
         {label}
       </Text>
     </Tappable>
@@ -125,8 +125,8 @@ function Tile({ label, blurb, icon, tint, on, onPress, dark }: { label: string; 
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' },
-  tileBox: { width: '23%', minWidth: 72 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tileBox: { width: '30.8%', flexGrow: 0 },
   tile: { minHeight: 96, alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 3, borderRadius: Radius.md, borderWidth: 1.5 },
   iconBubble: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   suggest: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: Radius.sm },

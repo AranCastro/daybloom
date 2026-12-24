@@ -105,9 +105,11 @@ export default function RoutineScreen() {
                   <Text variant="small">{s.total === 1 ? 'time done' : 'times done'} in all</Text>
                 </View>
                 <Text variant="caption">
-                  {s.last30.done} of {s.last30.due} in the last 30 days
-                  {s.notDone30 ? ` · ${s.notDone30} marked not done` : ''} · {s.perfectDays} full {s.perfectDays === 1 ? 'day' : 'days'} since{' '}
-                  {shortDate(since)}
+                  {[
+                    `${s.last30.done} of ${s.last30.due} in the last 30 days`,
+                    ...(s.notDone30 ? [`${s.notDone30} marked not done`] : []),
+                    `${s.perfectDays} full ${s.perfectDays === 1 ? 'day' : 'days'} since ${shortDate(since)}`,
+                  ].join('\n')}
                 </Text>
               </View>
             </View>

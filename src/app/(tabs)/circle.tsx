@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { BuddyCard, useBuddy } from '@/components/buddy';
@@ -35,7 +35,7 @@ export default function Circle() {
 
       <CircleMatrix />
 
-      <Card>
+      <Card style={styles.rowCard}>
         <Row
           icon="gift"
           title="Send a flower"
@@ -130,7 +130,9 @@ function CircleCard({
   onAdd: () => void;
 }) {
   const t = useTheme();
-  const { color, soft } = useCircleColors(q);
+  const { ink, soft } = useCircleColors(q);
+  // On a 320 dp phone the numeral makes way for the name.
+  const narrow = useWindowDimensions().width < 360;
   const info = circleOf(q);
   const name = useCircleNames()(q);
   return (
@@ -138,19 +140,19 @@ function CircleCard({
       <View style={[styles.circleTint, { backgroundColor: soft }]} />
       <View style={styles.circleHead}>
         <View style={styles.circleTitle}>
-          <CircleChip q={q} size={22} />
-          <Text variant="headingSm" style={{ color, flex: 1 }} numberOfLines={1} adjustsFontSizeToFit>
+          {!narrow && <CircleChip q={q} size={22} />}
+          <Text variant="headingSm" style={{ color: ink, flex: 1 }} numberOfLines={1} adjustsFontSizeToFit>
             {name}
           </Text>
         </View>
-        <View style={styles.circleMode}>
+        <View style={[styles.circleMode, narrow && { paddingLeft: 0 }]}>
           <Icon name={info.mode === 'call' ? 'phone' : 'chat'} color={t.textSecondary} size={13} />
           <Text variant="caption">
             {info.mode === 'call' ? 'Call' : 'Message'}
           </Text>
         </View>
       </View>
-      <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
+      <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.circleList}>
         {people.map((person) => (
           <Tappable key={person.id} onPress={() => onPerson(person)} radius={Radius.xs} style={styles.personRow} accessibilityLabel={person.name}>
             <Avatar person={person} size={30} />
@@ -166,7 +168,7 @@ function CircleCard({
           style={[styles.addRow, { borderColor: t.line }]}>
           <Icon name="plus" color={t.textMuted} size={16} />
           <Text variant="small" color="textMuted">
-            {people.length ? 'Add' : 'Add someone'}
+            {people.length || narrow ? 'Add' : 'Add someone'}
           </Text>
         </Pressable>
       </ScrollView>
@@ -190,7 +192,10 @@ function Step({ icon, text }: { icon: 'sun' | 'bell' | 'lock' | 'heart'; text: s
 
 const styles = StyleSheet.create({
   axisRow: { flexDirection: 'row', gap: 12 },
-  circleRow: { flexDirection: 'row', gap: 12, height: 206 },
+  circleRow: { flexDirection: 'row', gap: 12 },
+  // Grows with the people in it, then scrolls.
+  circleList: { flexGrow: 0, maxHeight: 210 },
+  rowCard: { paddingVertical: 8 },
   circleCard: { flex: 1, borderRadius: Radius.lg, borderWidth: 1, padding: Spacing.cardCompact, overflow: 'hidden' },
   circleTint: { position: 'absolute', top: 0, left: 0, right: 0, height: 60 },
   circleHead: { gap: 2, marginBottom: 8 },

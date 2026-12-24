@@ -109,17 +109,35 @@ export default function Settings() {
         <Text variant="title">Made to fit you.</Text>
       </Animated.View>
 
-      <AppLockCard />
-
       <Card>
-        <Row
-          icon="grid"
-          title="Home screen widgets"
-          detail="Check in, tick off tasks and start focus from your home screen"
-          onPress={() => router.push('/widgets')}
-          right={<Icon name="arrow" color={t.textMuted} size={18} />}
+        <Text variant="label">Profile</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <Pressable onPress={() => (tap(), setPicking(true))} accessibilityRole="button" accessibilityLabel="Change profile picture">
+            <ProfileAvatar size={64} />
+          </Pressable>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="bodyStrong">Profile picture</Text>
+            <Pressable onPress={() => (tap(), setPicking(true))} hitSlop={6}>
+              <Text variant="small" color="accent">
+                Upload a photo or choose an avatar
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+        <Text variant="label">Your first name</Text>
+        <Input
+          value={draft}
+          onChangeText={(v) => setDraft(v.replace(/^\s+/, ''))}
+          onEndEditing={() => draft.trim() !== name && update({ name: draft.trim() })}
+          onBlur={() => draft.trim() !== name && update({ name: draft.trim() })}
+          placeholder="Shown in the nudge"
+          autoCapitalize="words"
         />
+        <Text variant="small">Used in greetings and to sign the message to your buddy.</Text>
+        <AvatarPicker visible={picking} onClose={() => setPicking(false)} />
       </Card>
+
+      <Group title="Look and feel" />
 
       <Card>
         <Text variant="label">Appearance</Text>
@@ -137,8 +155,6 @@ export default function Settings() {
         </Text>
       </Card>
 
-      <LiveWeatherCard />
-
       <Card>
         <Text variant="label">Comfort</Text>
         <SettingSwitch
@@ -155,6 +171,22 @@ export default function Settings() {
           onChange={(reduceMotion) => setSettings({ reduceMotion })}
         />
       </Card>
+
+      <LiveWeatherCard />
+
+      <Card style={{ paddingVertical: 8 }}>
+        <Row
+          icon="grid"
+          title="Home screen widgets"
+          detail="Check in, tick off tasks and start focus from your home screen"
+          onPress={() => router.push('/widgets')}
+          right={<Icon name="arrow" color={t.textMuted} size={18} />}
+        />
+      </Card>
+
+      <SectionNames />
+
+      <Group title="Your day" />
 
       <Card>
         <Text variant="label">Calendar and focus</Text>
@@ -202,36 +234,6 @@ export default function Settings() {
       </Card>
 
       <Card>
-        <Text variant="label">Profile</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <Pressable onPress={() => (tap(), setPicking(true))} accessibilityRole="button" accessibilityLabel="Change profile picture">
-            <ProfileAvatar size={64} />
-          </Pressable>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="bodyStrong">Profile picture</Text>
-            <Pressable onPress={() => (tap(), setPicking(true))} hitSlop={6}>
-              <Text variant="small" color="accent">
-                Upload a photo or choose an avatar
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-        <Text variant="label">Your first name</Text>
-        <Input
-          value={draft}
-          onChangeText={(v) => setDraft(v.replace(/^\s+/, ''))}
-          onEndEditing={() => draft.trim() !== name && update({ name: draft.trim() })}
-          onBlur={() => draft.trim() !== name && update({ name: draft.trim() })}
-          placeholder="Shown in the nudge"
-          autoCapitalize="words"
-        />
-        <Text variant="small">Used in greetings and to sign the message to your buddy.</Text>
-        <AvatarPicker visible={picking} onClose={() => setPicking(false)} />
-      </Card>
-
-      <SectionNames />
-
-      <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ flex: 1 }}>
             <Text variant="bodyStrong">Daily reminder</Text>
@@ -265,6 +267,10 @@ export default function Settings() {
         />
       </Card>
 
+      <Group title="Privacy and data" />
+
+      <AppLockCard />
+
       <Card>
         <Row
           icon="shield"
@@ -286,9 +292,11 @@ export default function Settings() {
 
       <BackupCard />
 
-      <Card>
-        <Row icon="spark" title="Erase all data" detail="Start fresh on this phone" onPress={wipe} />
+      <Card style={{ paddingVertical: 8 }}>
+        <Row icon="trash" title="Erase all data" detail="Start fresh on this phone" onPress={wipe} />
       </Card>
+
+      <Group title="About" />
 
       <Credits />
 
@@ -414,6 +422,15 @@ function Credits() {
   );
 }
 
+/** Heading of a group of cards. */
+function Group({ title }: { title: string }) {
+  return (
+    <Text variant="heading" accessibilityRole="header" style={{ marginTop: 14 }}>
+      {title}
+    </Text>
+  );
+}
+
 function SettingSwitch({ title, detail, value, onChange }: { title: string; detail: string; value: boolean; onChange: (v: boolean) => void }) {
   const t = useTheme();
   return (
@@ -435,19 +452,30 @@ function SettingSwitch({ title, detail, value, onChange }: { title: string; deta
 
 /** Rename the four matrix quadrants and the four circle sections (empty = the default name). */
 function SectionNames() {
+  const [open, setOpen] = useState(false);
   const labels = useAppState((s) => s.labels);
   const row = (kind: 'matrix' | 'circle', q: 1 | 2 | 3 | 4, fallback: string, hint: string) => (
     <NameField key={`${kind}${q}`} value={labels[kind][q] ?? ''} placeholder={fallback} hint={hint} onSave={(v) => setLabel(kind, q, v)} />
   );
   return (
-    <Card>
-      <Text variant="label">Section names</Text>
-      <Text variant="small">Rename the matrix and circle headings to suit you. Leave a box empty to use the original name.</Text>
-      <Text variant="bodyStrong">Eisenhower Matrix</Text>
-      {QUADRANTS.map((i) => row('matrix', i.id, i.action, i.meaning))}
-      <Divider />
-      <Text variant="bodyStrong">People circle</Text>
-      {CIRCLE.map((i) => row('circle', i.id, i.title, i.meaning))}
+    <Card style={open ? undefined : { paddingVertical: 8 }}>
+      <Row
+        icon="tag"
+        title="Section names"
+        detail="Rename the matrix and circle headings"
+        onPress={() => setOpen(!open)}
+        right={<Text variant="small" strong color="accent">{open ? 'Close' : 'Rename'}</Text>}
+      />
+      {open && (
+        <>
+          <Text variant="small">Leave a box empty to use the original name.</Text>
+          <Text variant="bodyStrong">Eisenhower Matrix</Text>
+          {QUADRANTS.map((i) => row('matrix', i.id, i.action, i.meaning))}
+          <Divider />
+          <Text variant="bodyStrong">People circle</Text>
+          {CIRCLE.map((i) => row('circle', i.id, i.title, i.meaning))}
+        </>
+      )}
     </Card>
   );
 }

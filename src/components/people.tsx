@@ -19,7 +19,7 @@ import { addPerson, CircleQuadrant, deletePerson, editPerson, markReached, Perso
 export function useCircleColors(q: CircleQuadrant) {
   const dark = useIsDark();
   const info = circleOf(q);
-  return { color: dark ? info.color.dark : info.color.light, soft: dark ? info.soft.dark : info.soft.light };
+  return { color: dark ? info.color.dark : info.color.light, ink: dark ? info.ink.dark : info.ink.light, soft: dark ? info.soft.dark : info.soft.light };
 }
 
 export function CircleChip({ q, size = 24 }: { q: CircleQuadrant; size?: number }) {
@@ -34,7 +34,7 @@ export function CircleChip({ q, size = 24 }: { q: CircleQuadrant; size?: number 
 }
 
 export function Avatar({ person, size = 40 }: { person: Person; size?: number }) {
-  const { color, soft } = useCircleColors(person.quadrant);
+  const { color, ink, soft } = useCircleColors(person.quadrant);
   const initials = person.name
     .split(/\s+/)
     .filter(Boolean)
@@ -43,7 +43,7 @@ export function Avatar({ person, size = 40 }: { person: Person; size?: number })
     .join('');
   return (
     <View style={[styles.center, { width: size, height: size, borderRadius: size / 2, backgroundColor: soft, borderWidth: 1.5, borderColor: color }]}>
-      <Text style={{ color, fontFamily: Fonts.bodyStrong, fontSize: size * 0.36 }}>{initials || '?'}</Text>
+      <Text style={{ color: ink, fontFamily: Fonts.bodyStrong, fontSize: size * 0.36 }}>{initials || '?'}</Text>
     </View>
   );
 }
@@ -194,7 +194,7 @@ function SheetBody({ onClose, person, defaultQuadrant = 1 }: SheetProps) {
 
 function CircleOption({ q, selected, onPress }: { q: CircleQuadrant; selected: boolean; onPress: () => void }) {
   const t = useTheme();
-  const { color, soft } = useCircleColors(q);
+  const { color, ink, soft } = useCircleColors(q);
   const info = circleOf(q);
   const cName = useCircleNames();
   return (
@@ -205,7 +205,7 @@ function CircleOption({ q, selected, onPress }: { q: CircleQuadrant; selected: b
       style={[styles.qOption, { backgroundColor: selected ? soft : t.background, borderColor: selected ? color : t.line }]}>
       <CircleChip q={q} size={24} />
       <View style={{ flex: 1 }}>
-        <Text variant="bodySm" strong style={{ color: selected ? color : t.text }}>
+        <Text variant="bodySm" strong style={{ color: selected ? ink : t.text }}>
           {cName(q)}
         </Text>
         <Text variant="caption">
