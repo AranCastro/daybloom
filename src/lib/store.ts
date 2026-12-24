@@ -3,7 +3,7 @@
  * Everything (moods, tasks, settings) stays on the phone. The buddy nudge is a message the
  * user sends themselves with one tap (SMS or WhatsApp); the app sends nothing on its own.
  */
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import { AppState as RNAppState, Platform } from 'react-native';
 
 import { addDays, dayKey, fromKey } from '@/lib/dates';
@@ -52,7 +52,7 @@ export type Task = {
   steps?: TaskStep[];
   /** Days (YYYY-MM-DD) with progress on this task: a step ticked or "Worked on it today". */
   workedOn?: string[];
-  /** Set on a task added by a routine (lib/routines): the routine, which time slot, and its time. */
+  /** Set on a task added by a routine (lib/routines): the routine, which time slot, and its time. A one-time task may have a time (`at`) too. */
   routineId?: string;
   slot?: number;
   at?: string;
@@ -352,6 +352,30 @@ function mergeSaved(raw: Partial<AppState>): AppState {
   return merged;
 }
 
+/** Set when damaged data was put aside, until the user has answered the notice about it. */
+const RECOVER_KEY = 'nudge.recover.v1';
+
+/** True when the saved data was damaged and the user has not yet chosen what to do. */
+export function needsRecovery(): boolean {
+  try {
+    return readItem(RECOVER_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function recoveryAnswered(): void {
+  // Write the good state over the damaged one (its text is kept aside), or the next start finds it again.
+  dirty = true;
+  flushState();
+  if (dirty) return;
+  try {
+    removeItem(RECOVER_KEY);
+  } catch {
+    // The notice shows once more at the next start, which does no harm.
+  }
+}
+
 /** Saving is held back after the saved data could not be read, so defaults never overwrite it. */
 let readFailed = false;
 
@@ -370,6 +394,7 @@ function read(): AppState | null {
     // Damaged beyond repair: keep the raw text aside (for support) and start afresh.
     try {
       writeItem(`${KEY}.damaged`, raw);
+      writeItem(RECOVER_KEY, '1');
     } catch {
       // Nowhere to keep it.
     }
@@ -390,7 +415,10 @@ const listeners = new Set<() => void>();
 
 // ── Saving ───────────────────────────────────────────────────────────────────
 // Changes apply to memory (and the screen) at once; the write to storage is coalesced into one per
-// burst of updates (a widget tap makes several) and runs after the current task, off the tap's path.
+// burst of updates (a widget tap makes several) and waits until the screen has answered the tap.
+// Leaving the app, and the end of every background task, writes at once.
+
+const SAVE_AFTER_MS = 60;
 
 let dirty = false;
 let queued = false;
@@ -493,7 +521,7 @@ function set(next: AppState, opts: { fromSync?: boolean; quiet?: boolean } = {})
   dirty = true;
   if (!queued) {
     queued = true;
-    queueMicrotask(flushState);
+    setTimeout(flushState, SAVE_AFTER_MS);
   }
   listeners.forEach((l) => l());
 }
@@ -555,14 +583,45 @@ export function subscribe(l: () => void): () => void {
   return () => listeners.delete(l);
 }
 
-export function useAppState<T>(select: (s: AppState) => T): T {
+/**
+ * Tabs stay mounted, so without this every change would redraw all six of them. While a tab is out
+ * of sight it keeps showing the state it was left with, and catches up the moment it is opened.
+ */
+export type Hold = { held: AppState | null; subs: Set<() => void> };
+export const HoldContext = createContext<Hold | null>(null);
+
+export function newHold(hidden: boolean): Hold {
+  return { held: hidden ? state : null, subs: new Set() };
+}
+
+export function holdStill(h: Hold): void {
+  h.held ??= state;
+}
+
+export function letGo(h: Hold): void {
+  if (!h.held) return;
+  h.held = null;
+  h.subs.forEach((l) => l());
+}
+
+/** `live` follows changes even in a hidden tab (the colour scheme, so a tab never opens in the old one). */
+export function useAppState<T>(select: (s: AppState) => T, live = false): T {
+  const hold = useContext(HoldContext);
+  const get = () => select((!live && hold?.held) || state);
   return useSyncExternalStore(
     (cb) => {
-      listeners.add(cb);
-      return () => listeners.delete(cb);
+      const changed = () => {
+        if (live || !hold?.held) cb();
+      };
+      listeners.add(changed);
+      hold?.subs.add(cb);
+      return () => {
+        listeners.delete(changed);
+        hold?.subs.delete(cb);
+      };
     },
-    () => select(state),
-    () => select(state),
+    get,
+    get,
   );
 }
 
@@ -846,17 +905,22 @@ function newId(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function addTask(title: string, quadrant: Quadrant, due?: string, effort?: Task['effort']): Task {
-  const task: Task = { id: newId(), title: title.trim(), quadrant, due, done: false, createdAt: Date.now(), ...(effort ? { effort } : {}) };
+export function addTask(title: string, quadrant: Quadrant, due?: string, effort?: Task['effort'], at?: string): Task {
+  const task: Task = { id: newId(), title: title.trim(), quadrant, due, done: false, createdAt: Date.now(), ...(effort ? { effort } : {}), ...(due && at ? { at } : {}) };
   update((s) => ({ tasks: [...s.tasks, task] }));
   return task;
 }
 
-export function editTask(id: string, patch: Partial<Pick<Task, 'title' | 'quadrant' | 'due' | 'effort'>>) {
+export function editTask(id: string, patch: Partial<Pick<Task, 'title' | 'quadrant' | 'due' | 'effort' | 'at'>>) {
   // A task moved to another quadrant joins it at the end of the arranged tasks.
   update((s) => ({
     tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch, order: patch.quadrant && patch.quadrant !== t.quadrant ? undefined : t.order } : t)),
   }));
+}
+
+/** "Tomorrow" on a task's reminder: the same time, the day after today. A routine keeps its own days. */
+export function putOffTask(id: string): void {
+  update((s) => ({ tasks: s.tasks.map((t) => (t.id === id && !t.done && !t.routineId ? { ...t, due: dayKey(addDays(new Date(), 1)) } : t)) }));
 }
 
 export function toggleTask(id: string) {

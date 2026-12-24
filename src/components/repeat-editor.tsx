@@ -35,7 +35,7 @@ export function defaultRepeat(today: Date): RepeatDraft {
 }
 
 /** Half-hour steps for the time of each reminder. */
-const STEP = 30;
+export const STEP = 30;
 
 export function RepeatEditor({ value, onChange }: { value: RepeatDraft; onChange: (v: RepeatDraft) => void }) {
   const t = useTheme();
@@ -158,7 +158,7 @@ export function RepeatEditor({ value, onChange }: { value: RepeatDraft; onChange
   );
 }
 
-function Stepper({
+export function Stepper({
   label,
   onMinus,
   onPlus,

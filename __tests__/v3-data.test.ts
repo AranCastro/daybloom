@@ -91,7 +91,7 @@ beforeEach(() => {
 });
 
 describe('saving (D1)', () => {
-  it('applies changes at once but writes once per burst, after the current task', async () => {
+  it('applies changes at once but writes once per burst, a moment later', async () => {
     const before = kv.ctl.writes;
     store.addTask('One', 1);
     store.addTask('Two', 1);
@@ -99,6 +99,9 @@ describe('saving (D1)', () => {
     expect(store.getState().tasks).toHaveLength(3);
     expect(kv.ctl.writes).toBe(before);
     await Promise.resolve();
+    // The screen answers the tap first.
+    expect(kv.ctl.writes).toBe(before);
+    await new Promise((r) => setTimeout(r, 90));
     expect(kv.ctl.writes).toBe(before + 1);
     expect(saved().tasks).toHaveLength(3);
   });

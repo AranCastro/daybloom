@@ -252,6 +252,55 @@ function moon() {
   }
   return g;
 }
+/** A struck coin with a ribbon; the badge's own symbol is drawn on its face by the app. */
+function medal(f) {
+  const g = new THREE.Group();
+  const metal = (c, r = 0.28) => clay({ color: C(c), metalness: 0.55, roughness: r, clearcoat: 0.6, sheen: 0 });
+  for (const s of [-1, 1]) {
+    const sh = new THREE.Shape([[0, 0], [0.4, 0], [0.4, -1.0], [0.2, -0.8], [0, -1.0]].map((p) => new THREE.Vector2(...p)));
+    const r = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 5 }), clay({ color: C(s < 0 ? f.ribbon : mix(f.ribbon, '#000000', 0.16)), roughness: 0.6 }));
+    r.position.set(s < 0 ? -0.46 : 0.06, -0.42, -0.2); r.rotation.z = s * 0.3; g.add(r);
+  }
+  const pts = [[0, 0.02], [0.66, 0.02], [0.7, 0.06], [0.74, 0.16], [0.82, 0.19], [0.9, 0.15], [0.94, 0.04], [0.92, -0.08], [0.84, -0.14], [0, -0.14]].map((p) => new THREE.Vector2(...p));
+  const coin = mesh(new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(80), 96), metal(f.ring)); coin.rotation.x = Math.PI / 2; g.add(coin);
+  const face = mesh(new THREE.CircleGeometry(0.68, 64), metal(f.face, 0.42)); face.position.z = 0.045; g.add(face);
+  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, d = mesh(new THREE.SphereGeometry(0.032, 14, 10), metal(f.face)); d.position.set(Math.cos(a) * 0.825, Math.sin(a) * 0.825, 0.19); g.add(d); }
+  g.position.y = 0.2;
+  const o = new THREE.Group(); o.add(g); return o;
+}
+/** The streak flame: three puffy tongues, one inside the other. */
+function flame() {
+  const g = new THREE.Group();
+  for (const [s, z, lo, hi, y] of [[1, 0, '#E2411F', '#FF8A2A', 0], [0.66, 0.24, '#FF7A1C', '#FFB52E', -0.2], [0.36, 0.44, '#FFC23D', '#FFF0B0', -0.42]]) {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, -1); sh.bezierCurveTo(-0.55, -1, -0.82, -0.62, -0.78, -0.2); sh.bezierCurveTo(-0.74, 0.16, -0.46, 0.3, -0.36, 0.62); sh.bezierCurveTo(-0.24, 0.42, -0.16, 0.36, -0.06, 0.3);
+    sh.bezierCurveTo(-0.08, 0.62, 0.06, 0.92, 0.32, 1.12); sh.bezierCurveTo(0.3, 0.72, 0.52, 0.46, 0.66, 0.2); sh.bezierCurveTo(0.96, -0.36, 0.62, -1, 0, -1);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.12, bevelOffset: -0.08, bevelSegments: 14, curveSegments: 32 });
+    const p = geo.attributes.position, col = [], a = C(lo), b = C(hi), c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { c.copy(a).lerp(b, THREE.MathUtils.clamp((p.getY(i) + 1) / 2, 0, 1)); col.push(c.r, c.g, c.b); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const m = mesh(geo, clay({ vertexColors: true, roughness: 0.34, clearcoat: 0.7 })); m.scale.setScalar(s); m.position.set(0, y, z); g.add(m);
+  }
+  return g;
+}
+/** A soap bubble: clear in the middle, coloured at the rim, with two window reflections. */
+function bubble(c0, c1) {
+  const m = new THREE.ShaderMaterial({
+    transparent: true, uniforms: { a: { value: C(c0) }, b: { value: C(c1) } },
+    vertexShader: 'varying vec3 n; void main(){ n = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 n; uniform vec3 a; uniform vec3 b;
+      float spot(vec2 p, vec2 c, vec2 r){ return 1.0 - smoothstep(0.55, 1.0, length((p - c) / r)); }
+      void main(){ vec3 v = normalize(n); float f = pow(1.0 - v.z, 1.6);
+        vec3 col = mix(a, b, clamp(f * 1.25 + 0.25 - v.y * 0.3, 0.0, 1.0));
+        col = mix(col, vec3(1.0, 0.86, 0.95), 0.35 * smoothstep(0.3, 0.9, f) * (0.5 + 0.5 * sin(v.x * 5.0 + v.y * 3.0)));
+        float s = max(spot(v.xy, vec2(-0.4, 0.5), vec2(0.27, 0.17)), 0.7 * spot(v.xy, vec2(0.45, -0.55), vec2(0.12, 0.07)));
+        s = max(s, 0.45 * (1.0 - smoothstep(0.0, 0.1, abs(length(v.xy) - 0.86))) * smoothstep(0.1, 0.8, -v.y));
+        gl_FragColor = vec4(mix(col, vec3(1.0), s), max(mix(0.5, 0.97, f), s)); 
+        #include <colorspace_fragment>
+      }`,
+  });
+  return new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), m);
+}
 let font, SIZE = 1;
 async function loadFont() { font ??= new Font(new TTFLoader().parse(await (await fetch('/font.ttf')).arrayBuffer())); return font; }
 /** A puffy numeral cut from Fraunces Black. */
@@ -285,6 +334,9 @@ window.draw = async (job) => {
   if (job.type === 'cloud') o = cloud(job.tint);
   if (job.type === 'sun') o = sun();
   if (job.type === 'moon') o = moon();
+  if (job.type === 'medal') { o = medal(job.finish); o.rotation.x = -0.12; o.rotation.y = 0.22; }
+  if (job.type === 'flame') { o = flame(); o.rotation.y = -0.2; }
+  if (job.type === 'bubble') o = bubble(...job.colors);
   if (job.type === 'digit') { o = await numeral(job.ch, job.finish); o.rotation.x = 0.1; o.rotation.y = -0.16; }
   scene.add(o);
   const key = new THREE.DirectionalLight(job.key ?? '#FFF1DC', job.keyI ?? 2.5);

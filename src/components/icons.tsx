@@ -52,7 +52,8 @@ export type IconName =
   | 'gift'
   | 'image'
   | 'stand'
-  | 'bolt';
+  | 'bolt'
+  | 'search';
 
 type Props = { name: IconName; size?: number; color: string; strokeWidth?: number; fill?: string };
 
@@ -101,6 +102,12 @@ export function Icon({ name, size = 22, color, strokeWidth = 1.8, fill = 'none' 
         <>
           <Path d="M4 11V9.5A3.5 3.5 0 017.5 6H19M16 3l3 3-3 3" {...p} />
           <Path d="M20 13v1.5a3.5 3.5 0 01-3.5 3.5H5M8 21l-3-3 3-3" {...p} />
+        </>
+      )}
+      {name === 'search' && (
+        <>
+          <Circle cx={10.8} cy={10.8} r={6.3} {...p} />
+          <Path d="M15.5 15.5l4.7 4.7" {...p} />
         </>
       )}
       {name === 'bell' && (

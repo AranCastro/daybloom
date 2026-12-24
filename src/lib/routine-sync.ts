@@ -7,15 +7,16 @@
 import { AppState as RNAppState } from 'react-native';
 
 import { dayKey } from '@/lib/dates';
-import { syncRoutineReminders } from '@/lib/reminders';
+import { isTimed, syncRoutineReminders } from '@/lib/reminders';
 import { answeredIn } from '@/lib/routines';
 import { ensureRoutines, getState, subscribe } from '@/lib/store';
 
-/** What the reminders depend on: the routines, which routine tasks are done, and times answered or skipped. */
+/** What the reminders depend on: the routines, one-time tasks with a time, which routine tasks are done, and times answered or skipped. */
 function signature(): string {
   const s = getState();
   const done = s.tasks.filter((t) => t.routineId && t.done).map((t) => t.id);
-  return JSON.stringify([s.routines, done, s.routineMade, s.routineLog, s.routineMissed]);
+  const timed = s.tasks.filter(isTimed).map((t) => [t.id, t.title, t.due, t.at]);
+  return JSON.stringify([s.routines, done, timed, s.routineMade, s.routineLog, s.routineMissed]);
 }
 
 /** Schedules the reminders now; `ask` may show the notification permission prompt. */

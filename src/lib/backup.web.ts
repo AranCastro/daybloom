@@ -2,7 +2,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 
 import { backupFileName, checkBackupSize, makeBackup, parseBackup } from '@/lib/backup-core';
-import { getState, setBackupInfo } from '@/lib/store';
+import { type AppState, getState, setBackupInfo } from '@/lib/store';
 
 function download(): boolean {
   const blob = new Blob([makeBackup(getState())], { type: 'application/json' });
@@ -39,3 +39,8 @@ export function deleteLocalBackups(): void {}
 
 /** The browser keeps no weekly files. */
 export function weeklyBackupIfDue(): void {}
+
+/** The browser keeps no weekly copies. */
+export function newestWeekly(): { savedAt: number; data: Partial<AppState> } | null {
+  return null;
+}

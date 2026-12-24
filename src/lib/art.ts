@@ -92,6 +92,22 @@ export const PLANT_ART: Art = {
   12: require('../../assets/3d/plant-12.webp'),
 };
 
+export const MEDAL_ART: Art = {
+  bronze: require('../../assets/3d/medal-bronze.webp'),
+  gold: require('../../assets/3d/medal-gold.webp'),
+  silver: require('../../assets/3d/medal-silver.webp'),
+};
+
+export const BUBBLE_ART: Art = {
+  0: require('../../assets/3d/bubble-0.webp'),
+  1: require('../../assets/3d/bubble-1.webp'),
+  2: require('../../assets/3d/bubble-2.webp'),
+  3: require('../../assets/3d/bubble-3.webp'),
+  4: require('../../assets/3d/bubble-4.webp'),
+  5: require('../../assets/3d/bubble-5.webp'),
+  6: require('../../assets/3d/bubble-6.webp'),
+};
+
 export type Finish = 'ember' | 'jasmine' | 'kurinji' | 'leaf' | 'marigold';
 
 export const DIGIT_ART: Record<Finish, Art> = {
@@ -169,6 +185,7 @@ export const SKY_ART = {
   bee: require('../../assets/3d/bee.webp') as ImageSourcePropType,
   cloud: require('../../assets/3d/cloud.webp') as ImageSourcePropType,
   cloudDark: require('../../assets/3d/cloud-dark.webp') as ImageSourcePropType,
+  flame: require('../../assets/3d/flame.webp') as ImageSourcePropType,
   moon: require('../../assets/3d/moon.webp') as ImageSourcePropType,
   sun: require('../../assets/3d/sun.webp') as ImageSourcePropType,
 };

@@ -1,13 +1,13 @@
 'use no memo';
 /**
- * Draws a home-screen widget tree (FlexWidget / TextWidget / SvgWidget) with ordinary
+ * Draws a home-screen widget tree (FlexWidget / TextWidget / SvgWidget / ImageWidget) with ordinary
  * React Native views, so the Widgets screen can preview the real widgets on any platform.
  * Follows Android LinearLayout rules: children keep their own size unless they ask for
  * "match_parent" or a flex weight.
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { Children, isValidElement, ReactElement, ReactNode } from 'react';
-import { Pressable, Text, TextStyle, View, ViewStyle } from 'react-native';
+import { Image, Pressable, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 type Click = (action: string, data: Record<string, unknown>) => void;
@@ -90,6 +90,14 @@ function Node({ el, parentRow, onClick }: { el: ReactNode; parentRow: boolean; o
     return (
       <Box {...a11y} style={box(style, parentRow)}>
         <SvgXml xml={props.svg} width={style.width} height={style.height} />
+      </Box>
+    );
+  }
+
+  if (name === 'ImageWidget') {
+    return (
+      <Box {...a11y} style={box(style, parentRow)}>
+        <Image source={props.image} style={{ width: props.imageWidth, height: props.imageHeight }} resizeMode="contain" fadeDuration={0} />
       </Box>
     );
   }

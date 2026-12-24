@@ -7,13 +7,15 @@
  * Taps either open a screen (OPEN_URI with a daybloom:// link) or run a small
  * action in the background (see widgets/task-handler.ts).
  */
-import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
+import type { ImageRequireSource, ImageSourcePropType } from 'react-native';
+import { FlexWidget, ImageWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 
+import { FLOWER_ART, MOOD_ART, SKY_ART, STEM_ART } from '@/lib/art';
 import { CIRCLE } from '@/lib/circle';
 import { MOODS } from '@/lib/moods';
 import { QUADRANTS } from '@/lib/quadrants';
 import type { Snapshot } from '@/widgets/data';
-import { budSvg, doneSvg, dotSvg, flowerSvg, iconSvg, orbSvg, ringSvg, tickSvg, whatsappSvg } from '@/widgets/svg';
+import { budSvg, doneSvg, dotSvg, iconSvg, ringSvg, tickSvg, whatsappSvg } from '@/widgets/svg';
 
 // ── Palette ──────────────────────────────────────────────────────────────────
 
@@ -126,6 +128,11 @@ function Spacer({ size }: { size: number }) {
   return <FlexWidget style={{ height: size, width: size }} />;
 }
 
+/** One of the app's 3D pictures. */
+function Art({ image, size, gap = 0 }: { image: ImageSourcePropType; size: number; gap?: number }) {
+  return <ImageWidget image={image as ImageRequireSource} imageWidth={size} imageHeight={size} style={{ height: size, width: size, marginRight: gap }} />;
+}
+
 function Grow() {
   return <FlexWidget style={{ flex: 1 }} />;
 }
@@ -168,7 +175,13 @@ export function CheckInWidget({ s, p, width, height, flash }: WidgetProps) {
             accessibilityLabel={`Check in: ${m.label}`}
             style={{ alignItems: 'center' }}
           >
-            <SvgWidget svg={orbSvg(m.colors, orb, s.mood === m.value ? p.ink : undefined)} style={{ height: orb, width: orb }} />
+            {s.mood === m.value ? (
+              <FlexWidget style={{ height: orb, width: orb, borderRadius: orb / 2, borderWidth: 2, borderColor: p.ink, alignItems: 'center', justifyContent: 'center' }}>
+                <Art image={MOOD_ART[`${m.value}-plain`]} size={orb - 8} />
+              </FlexWidget>
+            ) : (
+              <Art image={MOOD_ART[`${m.value}-plain`]} size={orb} />
+            )}
             {tall && (
               <TextWidget
                 text={m.label}
@@ -243,7 +256,7 @@ export function GardenWidget({ s, p, width }: WidgetProps) {
   if (!s.onboarded) return <Welcome p={p} />;
   const g = s.garden;
   const wide = width >= 240;
-  const hero = g.latest ? flowerSvg(g.latest, 72, true) : budSvg(72);
+  const hero = (size: number) => (g.latest ? <Art image={STEM_ART[g.latest.id]} size={size} /> : <SvgWidget svg={budSvg(72)} style={{ height: size, width: size }} />);
   const count = `${g.total} ${g.total === 1 ? 'bloom' : 'blooms'}`;
   const sub = g.today ? `${g.today} today` : 'Nothing yet today';
   const golden = g.toGolden === 1 ? 'Golden Lotus next' : `Golden Lotus in ${g.toGolden}`;
@@ -258,7 +271,7 @@ export function GardenWidget({ s, p, width }: WidgetProps) {
           {g.today > 0 && <TextWidget text={`+${g.today}`} style={{ fontSize: 11, fontFamily: BOLD, color: p.accent }} />}
         </FlexWidget>
         <FlexWidget style={{ flex: 1, width: 'match_parent', alignItems: 'center', justifyContent: 'center' }}>
-          <SvgWidget svg={hero} style={{ height: 72, width: 72 }} />
+          {hero(80)}
         </FlexWidget>
         <TextWidget text={count} style={{ fontSize: 17, fontFamily: DISPLAY, color: p.ink }} />
         <TextWidget text={golden} style={{ fontSize: 11, fontFamily: BODY, color: p.dim }} maxLines={1} truncate="END" />
@@ -271,7 +284,7 @@ export function GardenWidget({ s, p, width }: WidgetProps) {
   return (
     <Shell p={p} uri={LINK.garden} padding={16}>
       <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', width: 'match_parent', height: 'match_parent' }}>
-        <SvgWidget svg={hero} style={{ height: 88, width: 88 }} />
+        {hero(96)}
         <Spacer size={12} />
         <FlexWidget style={{ flex: 1 }}>
           <Label text="Your garden" p={p} />
@@ -282,7 +295,7 @@ export function GardenWidget({ s, p, width }: WidgetProps) {
           <Spacer size={6} />
           <FlexWidget style={{ flexDirection: 'row' }}>
             {g.recent.slice(1, 5).map((f, i) => (
-              <SvgWidget key={i} svg={flowerSvg(f, 26)} style={{ height: 26, width: 26, marginRight: 4 }} />
+              <Art key={i} image={FLOWER_ART[f.id]} size={28} gap={4} />
             ))}
           </FlexWidget>
         </FlexWidget>
@@ -311,7 +324,11 @@ export function StreakWidget({ s, p, height }: WidgetProps) {
     <Shell p={p} uri={LINK.today} padding={12}>
       <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', height: 'match_parent', width: 'match_parent' }}>
         <FlexWidget style={{ height: 40, width: 40, borderRadius: 14, backgroundColor: p.chip, alignItems: 'center', justifyContent: 'center' }}>
-          <SvgWidget svg={iconSvg('flame', p.accent, 22, s.checkedToday ? p.accent : 'none')} style={{ height: 22, width: 22 }} />
+          {s.checkedToday ? (
+            <ImageWidget image={SKY_ART.flame as ImageRequireSource} imageWidth={24} imageHeight={28} style={{ height: 28, width: 24 }} />
+          ) : (
+            <SvgWidget svg={iconSvg('flame', p.accent, 22, 'none')} style={{ height: 22, width: 22 }} />
+          )}
         </FlexWidget>
         <Spacer size={10} />
         <FlexWidget style={{ flex: 1 }}>
@@ -470,7 +487,11 @@ export function FocusWidget({ s, p, width, height, flash }: WidgetProps) {
           )}
         </FlexWidget>
         <FlexWidget style={{ flex: 1, width: 'match_parent', alignItems: 'center', justifyContent: 'center' }} {...open(LINK.focus())}>
-          <SvgWidget svg={done ? flowerSvg({ ...GOLD_BUD }, ring) : ringSvg(f.progress, color, p.line, ring, big ? 8 : 6, isBreak ? 'leaf' : 'bud')} style={{ height: ring, width: ring }} />
+          {done ? (
+            <Art image={FLOWER_ART.marigold} size={ring} />
+          ) : (
+            <SvgWidget svg={ringSvg(f.progress, color, p.line, ring, big ? 8 : 6, isBreak ? 'leaf' : 'bud')} style={{ height: ring, width: ring }} />
+          )}
         </FlexWidget>
         <FlexWidget style={{ width: 'match_parent' }} {...open(LINK.focus())}>
           <TextWidget text={title} style={{ fontSize: big ? 20 : 16, fontFamily: DISPLAY, color: p.ink }} maxLines={1} truncate="END" />
@@ -529,19 +550,6 @@ export function FocusWidget({ s, p, width, height, flash }: WidgetProps) {
     </Shell>
   );
 }
-
-/** A small golden bloom shown when a session has finished but not been collected yet. */
-const GOLD_BUD = {
-  id: 'bud',
-  name: 'Bloom',
-  rarity: 'common' as const,
-  petals: 8,
-  shape: 'round' as const,
-  petal: '#F5C12E',
-  petalInner: '#F9D65E',
-  center: '#C4631B',
-  line: '',
-};
 
 // ── 6. Reach out ─────────────────────────────────────────────────────────────
 

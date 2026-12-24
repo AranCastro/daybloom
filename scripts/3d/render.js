@@ -30,6 +30,13 @@ jobs.push({ name: 'bee', type: 'bee', w: 200, h: 200, span: 2.5, at: [0, 0.15] }
 jobs.push({ name: 'sun', type: 'sun', w: 360, h: 360, span: 2.3 }, { name: 'moon', type: 'moon', w: 320, h: 320, span: 2.05 });
 jobs.push({ name: 'cloud', type: 'cloud', tint: '#FFFFFF', w: 480, h: 300, span: 1.9, at: [0, 0.1] }, { name: 'cloud-dark', type: 'cloud', tint: '#8C97AC', w: 480, h: 300, span: 1.9, at: [0, 0.1] });
 
+const MEDAL = { bronze: { ring: '#C98445', face: '#F3CBA2', ribbon: '#C4543A' }, silver: { ring: '#A9B6C3', face: '#EEF3F7', ribbon: '#4F6FB5' }, gold: { ring: '#EDB02A', face: '#FFEDB0', ribbon: '#2F7A57' } };
+for (const [k, finish] of Object.entries(MEDAL)) jobs.push({ name: `medal-${k}`, type: 'medal', finish, w: 300, h: 340, span: 2.62, at: [0, -0.14] });
+jobs.push({ name: 'flame', type: 'flame', w: 240, h: 280, span: 2.6, at: [0, 0.05] });
+/** Bubble Pop: six colours and the golden one. */
+const BUBBLES = [['#FBE3A8', '#F2B84B'], ['#D3EDC6', '#86C17A'], ['#D6E6F1', '#86AFCB'], ['#E2DCF7', '#A69BDF'], ['#FAD4CB', '#EE9A86'], ['#CDEEE3', '#72C3A8'], ['#FFF1B8', '#E8A317']];
+BUBBLES.forEach((colors, i) => jobs.push({ name: `bubble-${i}`, type: 'bubble', colors, w: 260, h: 260, span: 2.06 }));
+
 const types = { '.js': 'text/javascript', '.html': 'text/html', '.ttf': 'font/ttf' };
 const server = http.createServer((q, r) => {
   const u = q.url.split('?')[0];

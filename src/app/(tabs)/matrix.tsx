@@ -89,6 +89,14 @@ export default function Matrix() {
                 : `${open.length} open${dueToday ? ` · ${dueToday} due today or late` : ''}`}
             </Text>
             <Pressable
+              onPress={() => (tap(), router.push('/search'))}
+              accessibilityRole="button"
+              accessibilityLabel="Search"
+              hitSlop={7}
+              style={[styles.findBtn, { backgroundColor: t.surface, borderColor: t.line }]}>
+              <Icon name="search" color={t.text} size={15} />
+            </Pressable>
+            <Pressable
               onPress={() => (tap(), router.push('/routines'))}
               accessibilityRole="button"
               accessibilityLabel={`Routines${routineCount ? `: ${routineCount}` : ''}`}
@@ -269,6 +277,7 @@ const styles = StyleSheet.create({
   routineChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.pill, borderWidth: 1 },
   subRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  findBtn: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   calBtn: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   grid: { flex: 1, gap: 12, marginTop: 4 },
   gridRow: { flex: 1, flexDirection: 'row', gap: 12 },

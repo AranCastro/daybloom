@@ -131,6 +131,7 @@ function stepsText(t: Task): string | null {
 /** A routine task shows its time ("8:00 am") while it is today's; other tasks their due date. */
 function dueFor(t: Task, today: string): { text: string; late: boolean } | null {
   if (t.routineId && t.at && t.due === today) return { text: `🔁 ${clockText(t.at)}`, late: false };
+  if (t.at && t.due === today) return { text: clockText(t.at), late: false };
   return dueText(t.due, today);
 }
 

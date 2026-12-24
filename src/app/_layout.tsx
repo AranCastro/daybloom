@@ -10,7 +10,9 @@ import { ReducedMotionConfig, ReduceMotion } from 'react-native-reanimated';
 
 import { BloomToast } from '@/components/garden';
 import { OpenOnCharge } from '@/components/desk/open-on-charge';
+import { ErrorScreen } from '@/components/error-screen';
 import { LockGate } from '@/components/lock-screen';
+import { RecoveryNotice } from '@/components/recovery-notice';
 import { SaveFailedBanner } from '@/components/save-failed-banner';
 import { usePhonePortrait } from '@/hooks/use-phone-portrait';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
@@ -29,6 +31,10 @@ import { getState, subscribe, useAppState } from '@/lib/store';
 import { startWidgetSync } from '@/widgets/sync';
 
 SplashScreen.preventAutoHideAsync();
+
+// A screen that fails to draw shows this in its own place; the rest of the app carries on.
+export const unstable_settings = { screenErrorBoundary: ErrorScreen };
+export { ErrorScreen as ErrorBoundary };
 
 export default function RootLayout() {
   const t = useTheme();
@@ -110,6 +116,7 @@ export default function RootLayout() {
         <Stack.Screen name="badges" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="widgets" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="calendar" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="search" options={{ animation: 'fade_from_bottom' }} />
         <Stack.Screen name="places" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="routines" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="routine/[id]" options={{ animation: 'slide_from_right' }} />
@@ -121,6 +128,7 @@ export default function RootLayout() {
       <OpenOnCharge />
       <BloomToast />
       <SaveFailedBanner />
+      <RecoveryNotice />
       <LockGate />
     </>
   );

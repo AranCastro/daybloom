@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -31,6 +31,7 @@ import { Avatar, ReachButtons } from '@/components/people';
 import { TaskRow, TaskSheet } from '@/components/tasks';
 import { ProfileAvatar } from '@/components/profile';
 import { Text } from '@/components/text';
+import { Tilt } from '@/components/tilt';
 import { Card, Screen, Tappable, tap } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
@@ -47,6 +48,7 @@ import { remaining, sessionsOn } from '@/lib/focus';
 import { gameForMood } from '@/lib/games';
 import { awardBadges, openTasks, peopleIn, Person, recordMood, Task, useAppState, hapticsOn } from '@/lib/store';
 import { helpline } from '@/lib/region';
+import { SKY_ART } from '@/lib/art';
 import { Badge, streakInfo } from '@/lib/badges';
 
 /** How long the four other orbs take to step aside before the chosen one grows. */
@@ -148,7 +150,11 @@ export default function Today() {
             accessibilityLabel={`${streak.current} day streak. Badges`}
             onPress={() => (tap(), router.push('/badges'))}
             style={[styles.streakChip, { backgroundColor: streak.checkedToday ? t.accentSoft : t.surface, borderColor: t.line }]}>
-            <Icon name="flame" color={t.accent} size={18} fill={streak.checkedToday ? t.accent : 'none'} />
+            {streak.checkedToday ? (
+              <Image source={SKY_ART.flame} style={{ width: 19, height: 22 }} resizeMode="contain" fadeDuration={0} accessible={false} />
+            ) : (
+              <Icon name="flame" color={t.accent} size={18} />
+            )}
             <Text variant="bodySm" strong style={styles.tabular}>
               {streak.current}
             </Text>
@@ -214,7 +220,9 @@ export default function Today() {
           <Animated.View entering={from ? undefined : FadeIn.duration(500)} key="done">
             <Card style={styles.hero} tone="raised">
               <Animated.View entering={grow} style={styles.orbWrap}>
-                <MoodOrb mood={todayMood} size={148} breathe />
+                <Tilt width={148} height={148}>
+                  <MoodOrb mood={todayMood} size={148} breathe />
+                </Tilt>
               </Animated.View>
               <Animated.View entering={from ? FadeIn.delay(GROW_MS - 180).duration(320) : undefined} style={{ gap: 6 }}>
                 <Text variant="label" center>

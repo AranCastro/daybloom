@@ -11,7 +11,7 @@ import * as Sharing from 'expo-sharing';
 
 import { expectReturn } from '@/lib/app-lock';
 import { BACKUP_TYPES, backupFileName, checkBackupSize, makeBackup, parseBackup } from '@/lib/backup-core';
-import { getState, onErase, setBackupInfo } from '@/lib/store';
+import { type AppState, getState, onErase, setBackupInfo } from '@/lib/store';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const KEEP = 4;
@@ -83,6 +83,19 @@ function listWeekly(): File[] {
     .list()
     .filter((f): f is File => f instanceof File && f.name.startsWith('daybloom-backup-'))
     .sort((a, b) => b.name.localeCompare(a.name));
+}
+
+/** The newest weekly copy that can be read, for when the saved data itself cannot (components/recovery-notice). */
+export function newestWeekly(): { savedAt: number; data: Partial<AppState> } | null {
+  try {
+    for (const f of listWeekly()) {
+      const r = parseBackup(f.textSync());
+      if (r.ok) return { savedAt: r.summary.exportedAt, data: r.backup.state };
+    }
+  } catch {
+    // No storage here (the web demo), or it cannot be read.
+  }
+  return null;
 }
 
 /** Once a week (checked when the app opens): keep a fresh backup on the phone and keep the last four. */

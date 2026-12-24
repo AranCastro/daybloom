@@ -43,7 +43,7 @@ lines = [
     'type Art = Record<string, ImageSourcePropType>;',
     '',
 ]
-names = {'flower': 'FLOWER_ART', 'stem': 'STEM_ART', 'mood': 'MOOD_ART', 'hour': 'HOUR_ART', 'night': 'HOUR_NIGHT_ART', 'plant': 'PLANT_ART'}
+names = {'flower': 'FLOWER_ART', 'stem': 'STEM_ART', 'mood': 'MOOD_ART', 'hour': 'HOUR_ART', 'night': 'HOUR_NIGHT_ART', 'plant': 'PLANT_ART', 'medal': 'MEDAL_ART', 'bubble': 'BUBBLE_ART'}
 for kind, name in names.items():
     lines.append(f'export const {name}: Art = {{')
     lines += [f"  '{k}': {req(s)}," if not re.fullmatch(r'\w+', k) else f'  {k}: {req(s)},' for k, s in groups[kind]]

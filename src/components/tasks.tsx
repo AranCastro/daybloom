@@ -19,7 +19,7 @@ import { Icon } from '@/components/icons';
 import { Effort, EFFORTS, effortInfo, rewardLine, stepProgress } from '@/lib/effort';
 import { Text } from '@/components/text';
 import { Button, Input, tap } from '@/components/ui';
-import { defaultRepeat, RepeatDraft, RepeatEditor } from '@/components/repeat-editor';
+import { defaultRepeat, RepeatDraft, RepeatEditor, STEP, Stepper } from '@/components/repeat-editor';
 import { Fonts, inkOn, Radius } from '@/constants/theme';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
@@ -27,7 +27,8 @@ import { useQuadrantNames } from '@/lib/labels';
 import { confirmThen } from '@/lib/confirm';
 import { addDays, dayKey, fromKey, prettyDate } from '@/lib/dates';
 import { dueBadge, QUADRANTS, quadrantOf } from '@/lib/quadrants';
-import { clockText } from '@/lib/routines';
+import { quickRead } from '@/lib/quick-add';
+import { clockText, fromMinutes, repeatLabel, RepeatKind, timeLabel, toMinutes } from '@/lib/routines';
 import { syncRoutinesNow } from '@/lib/routine-sync';
 import {
   addRoutine,
@@ -99,13 +100,14 @@ export function Checkbox({ checked, color, onPress, size = 22, label }: { checke
   );
 }
 
-export function DueBadge({ due, today }: { due?: string; today: string }) {
+export function DueBadge({ due, at, today }: { due?: string; at?: string; today: string }) {
   const b = dueBadge(due, today);
   if (!b) return null;
   const color = b.tone === 'late' || b.tone === 'today' ? 'danger' : b.tone === 'soon' ? 'warningText' : 'textMuted';
   return (
     <Text variant="caption" strong color={color}>
       {b.text}
+      {at ? ` · ${clockText(at)}` : ''}
     </Text>
   );
 }
@@ -134,7 +136,7 @@ export function TaskRow({ task, today, onOpen, compact }: { task: Task; today: s
                 </Text>
               </View>
             ) : (
-              <DueBadge due={task.due} today={today} />
+              <DueBadge due={task.due} at={task.routineId ? undefined : task.at} today={today} />
             )}
             {task.effort && (
               <Text variant="caption">
@@ -289,6 +291,9 @@ const DUE_CHOICES: DueChoice[] = [
   { label: 'In 2 weeks', days: 14 },
 ];
 
+/** Times offered for a one-time task; the steps below them set any half hour. */
+const TIME_CHOICES = ['09:00', '14:00', '18:00'];
+
 type SheetProps = {
   visible: boolean;
   onClose: () => void;
@@ -316,15 +321,25 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
   const today = useToday();
   // The routine behind this sheet: the one passed in, or the one that added this task.
   const [routine] = useState<Routine | undefined>(() => routineProp ?? getRoutine(task?.routineId));
-  const [repeat, setRepeat] = useState<RepeatDraft>(() =>
+  const [ownRepeat, setRepeat] = useState<RepeatDraft>(() =>
     routine
       ? { kind: routine.kind, weekdays: routine.weekdays ?? [fromKey(today).getDay()], every: routine.every ?? 3, times: routine.times, remind: routine.remind }
       : defaultRepeat(fromKey(today)),
   );
-  const repeating = repeat.kind !== 'once';
   const [title, setTitle] = useState(routine?.title ?? task?.title ?? '');
+  // What the typed words say about the day, time and repeat, until the user says to keep them as typed.
+  const [asTyped, setAsTyped] = useState(false);
+  const [openedAt] = useState(() => new Date().getHours() * 60 + new Date().getMinutes());
+  const read = routine || asTyped || title === task?.title ? null : quickRead(title, today, openedAt);
+  const repeat: RepeatDraft = read?.repeat
+    ? { ...ownRepeat, ...read.repeat, times: read.at ? [read.at] : ownRepeat.times }
+    : ownRepeat;
+  const repeating = repeat.kind !== 'once';
   const [q, setQ] = useState<Quadrant>(routine?.quadrant ?? task?.quadrant ?? defaultQuadrant);
-  const [due, setDue] = useState<string | undefined>(task ? task.due : defaultDue);
+  const [ownDue, setDue] = useState<string | undefined>(task ? task.due : defaultDue);
+  const [ownAt, setAt] = useState<string | undefined>(task?.routineId ? undefined : task?.at);
+  const due = read?.due ?? ownDue;
+  const at = due ? (read?.at ?? ownAt) : undefined;
   const [picking, setPicking] = useState(false);
   const [effort, setEffort] = useState<Effort | undefined>(routine ? routine.effort : task?.effort);
   // Steps typed for a new task are kept here until it is added.
@@ -336,8 +351,17 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
   const list = task && !task.done ? openTasks(siblings, task.quadrant).map((x) => x.id) : [];
   const index = task ? list.indexOf(task.id) : -1;
 
+  /** Moves what was read from the words into the choices below, before one of them is changed by hand. */
+  function settle() {
+    if (!read) return;
+    setTitle(read.title);
+    setRepeat(repeat);
+    setDue(due);
+    setAt(at);
+  }
+
   function save() {
-    const clean = title.trim();
+    const clean = (read?.title ?? title).trim();
     if (!clean) return;
     if (repeating) {
       const input: RoutineInput = {
@@ -361,11 +385,13 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
     }
     // Switched back to One time: the routine stops, and today's task of it stays as an ordinary task.
     if (routine) deleteRoutine(routine.id);
-    if (task) editTask(task.id, { title: clean, quadrant: q, due, effort });
+    if (task) editTask(task.id, { title: clean, quadrant: q, due, effort, at });
     else if (!routine) {
-      const created = addTask(clean, q, due, effort);
+      const created = addTask(clean, q, due, effort, at);
       for (const st of draftSteps) addStep(created.id, st);
     }
+    // Asks for notification permission the first time a task is given a time.
+    if (at) void syncRoutinesNow(true);
     if (hapticsOn()) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onClose();
   }
@@ -378,16 +404,34 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
         <View style={[styles.grabber, { backgroundColor: t.line }]} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 18 }}>
           <Text variant="heading">{routine ? 'Edit routine' : task ? 'Edit task' : repeating ? 'New routine' : 'New task'}</Text>
-          <Input
-            value={title}
-            onChangeText={setTitle}
-            placeholder="What needs doing?"
-            autoFocus={!task}
-            returnKeyType="done"
-            onSubmitEditing={save}
-          />
+          <View style={{ gap: 8 }}>
+            <Input
+              value={title}
+              onChangeText={setTitle}
+              placeholder="What needs doing?"
+              autoFocus={!task && !routine}
+              returnKeyType="done"
+              onSubmitEditing={save}
+            />
+            {read ? (
+              <Animated.View entering={FadeIn.duration(180)} style={[styles.read, { backgroundColor: t.accentSoft }]}>
+                <Icon name={read.repeat ? 'repeat' : 'calendar'} color={t.accent} size={16} />
+                <Text variant="small" strong color="text" style={{ flex: 1 }}>
+                  {read.repeat
+                    ? repeatLabel({ kind: repeat.kind as RepeatKind, weekdays: repeat.weekdays, every: repeat.every, times: repeat.times })
+                    : prettyDate(fromKey(due!))}
+                  {repeating ? `, ${clockText(repeat.times[0])}` : at ? `, ${clockText(at)}` : ''}
+                </Text>
+                <Pressable hitSlop={10} onPress={() => (tap(), setAsTyped(true))} accessibilityRole="button" accessibilityLabel="Keep the words as typed">
+                  <Icon name="close" color={t.textSecondary} size={16} />
+                </Pressable>
+              </Animated.View>
+            ) : (
+              !task && !routine && !title && <Text variant="caption">You can type the day and time too, such as “Pay rent tomorrow 6 pm”.</Text>
+            )}
+          </View>
 
-          <RepeatEditor value={repeat} onChange={setRepeat} />
+          <RepeatEditor value={repeat} onChange={(v) => (settle(), setRepeat(v))} />
 
           <View style={{ gap: 10 }}>
             <Text variant="label">Where does it belong?</Text>
@@ -408,7 +452,7 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
                 return (
                   <Pressable
                     key={c.label}
-                    onPress={() => (tap(), setDue(value), setPicking(false))}
+                    onPress={() => (tap(), settle(), setDue(value), setPicking(false))}
                     style={[styles.dueChip, { borderColor: on ? t.text : t.line, backgroundColor: on ? t.text : 'transparent' }]}>
                     <Text variant="small" strong style={{ color: on ? t.background : t.text }}>
                       {c.label}
@@ -433,6 +477,7 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
                   compact
                   selected={due}
                   onSelect={(d) => {
+                    settle();
                     setDue(d);
                     setPicking(false);
                   }}
@@ -441,6 +486,39 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
             )}
             {due && !picking && <Text variant="small">{prettyDate(fromKey(due))}</Text>}
           </View>
+          )}
+
+          {!repeating && due && (
+            <View style={{ gap: 10 }}>
+              <Text variant="label">Time (optional)</Text>
+              <View style={styles.dueWrap}>
+                {[undefined, ...TIME_CHOICES].map((c) => {
+                  const on = c === at;
+                  return (
+                    <Pressable
+                      key={c ?? 'none'}
+                      onPress={() => (tap(), settle(), setAt(c))}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on }}
+                      style={[styles.dueChip, { borderColor: on ? t.text : t.line, backgroundColor: on ? t.text : 'transparent' }]}>
+                      <Text variant="small" strong style={{ color: on ? t.background : t.text }}>
+                        {c ? clockText(c) : 'Any time'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {at && (
+                <>
+                  <Stepper
+                    label={timeLabel(at)}
+                    onMinus={() => (settle(), setAt(fromMinutes(toMinutes(at) - STEP)))}
+                    onPlus={() => (settle(), setAt(fromMinutes(toMinutes(at) + STEP)))}
+                  />
+                  <Text variant="caption">A quiet reminder comes at this time, with Done and Tomorrow buttons.</Text>
+                </>
+              )}
+            </View>
           )}
 
           <View style={{ gap: 10 }}>
@@ -607,6 +685,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     borderWidth: 1.5,
   },
+  read: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: Radius.sm, paddingHorizontal: 12, paddingVertical: 9 },
   dueWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pick: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
   calendar: { borderWidth: 1, borderRadius: Radius.md, padding: 10 },

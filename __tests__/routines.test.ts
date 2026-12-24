@@ -185,7 +185,7 @@ describe('gentle reminders', () => {
     const now = fromKey(TODAY);
     now.setHours(12, 0, 0, 0);
     // The evening dose already taken (early, from its reminder).
-    const tasks = [...store.getState().tasks, { id: instanceId(r.id, TODAY, 1), done: true }];
+    const tasks = [...store.getState().tasks, { id: instanceId(r.id, TODAY, 1), done: true, title: '' }];
     await syncRoutineReminders(store.getState().routines, tasks, false, now);
     expect(n.cancelScheduledNotificationAsync).toHaveBeenCalledWith('routine:old:2026-01-01:0');
     expect(n.cancelScheduledNotificationAsync).not.toHaveBeenCalledWith('daily-checkin');
