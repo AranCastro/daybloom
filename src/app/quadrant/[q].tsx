@@ -23,7 +23,7 @@ export default function QuadrantScreen() {
   const q = (Math.min(4, Math.max(1, Math.round(Number(params.q)) || 1)) as Quadrant);
   const info = quadrantOf(q);
   const name = useQuadrantNames()(q);
-  const { color, soft } = useQuadrantColors(q);
+  const { color, ink, soft } = useQuadrantColors(q);
   const tasks = useAppState((s) => s.tasks);
   const [sheet, setSheet] = useState<{ open: boolean; task?: Task | null }>({ open: false });
   const [arranging, setArranging] = useState(false);
@@ -43,7 +43,7 @@ export default function QuadrantScreen() {
 
       <Animated.View entering={FadeInDown.duration(400)} style={[styles.hero, { backgroundColor: soft }]}>
         <QuadrantChip q={q} size={40} />
-        <Text variant="title" style={{ color }}>
+        <Text variant="title" style={{ color: ink }}>
           {name}
         </Text>
         <Text variant="label">{info.meaning}</Text>

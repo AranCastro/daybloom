@@ -68,7 +68,7 @@ export default function Onboarding() {
             {Array.from({ length: STEPS }, (_, i) => (
               <View
                 key={i}
-                style={[styles.dot, { backgroundColor: i <= step ? t.brand : t.line, width: i === step ? 22 : 7 }]}
+                style={[styles.dot, { backgroundColor: i <= step ? t.brand : t.textMuted, opacity: i <= step ? 1 : 0.4, width: i === step ? 22 : 7 }]}
               />
             ))}
           </View>
@@ -171,7 +171,15 @@ export default function Onboarding() {
   );
 }
 
+/** What the app does, in three lines, before the first question. */
+const WELCOME: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'sun', title: 'Note the day', text: 'One tap for how it feels' },
+  { icon: 'grid', title: 'Sort what matters', text: 'Tasks and routines in four boxes' },
+  { icon: 'leaf', title: 'Grow a garden', text: 'Every small step plants a flower' },
+];
+
 function Welcome({ onNext }: { onNext: () => void }) {
+  const t = useTheme();
   return (
     <>
       <View style={styles.orbs}>
@@ -189,6 +197,19 @@ function Welcome({ onNext }: { onNext: () => void }) {
         <Text variant="quote" color="textSecondary">
           Grow a little every day. And on the heavy days, let help find you.
         </Text>
+      </Animated.View>
+      <Animated.View entering={FadeInDown.delay(650).duration(600)} style={{ gap: 16 }}>
+        {WELCOME.map((w) => (
+          <View key={w.title} style={styles.how}>
+            <View style={[styles.howIcon, { backgroundColor: t.surface, borderColor: t.line }]}>
+              <Icon name={w.icon} color={t.text} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="bodyStrong">{w.title}</Text>
+              <Text variant="small">{w.text}</Text>
+            </View>
+          </View>
+        ))}
       </Animated.View>
       <View style={{ flex: 1 }} />
       <Animated.View entering={FadeInDown.delay(800)}>

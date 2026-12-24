@@ -24,6 +24,8 @@ const SHORT_WINDOW = 650;
 /** Least height of a row of quadrants when the matrix scrolls: room for three or four tasks. */
 const MIN_ROW = 220;
 const FAB = 62;
+/** The add button sits over the foot of the last quadrant: its tasks scroll clear of it. */
+const FAB_CLEAR = FAB + 18;
 
 /** Energy tints, from the status colours of the current scheme. */
 const ENERGY_TINT = { 1: 'danger', 2: 'warning', 3: 'success' } as const;
@@ -37,7 +39,7 @@ function withAlpha(hex: string, a: number): string {
 export default function Matrix() {
   const t = useTheme();
   const tasks = useAppState((s) => s.tasks);
-  const [sheet, setSheet] = useState<{ open: boolean; task?: Task | null }>({ open: false });
+  const [sheet, setSheet] = useState<{ open: boolean; task?: Task | null; q?: Quadrant }>({ open: false });
   const today = useToday();
   const { hour } = useClock();
   // From 6 pm, tomorrow's routines show under the header, so the next day's tasks are known in advance.
@@ -50,6 +52,7 @@ export default function Matrix() {
   const filtering = !!energy && !showAll;
   const shown = filtering ? fitEnergy(tasks, energy) : tasks;
   const open = tasks.filter((x) => !x.done);
+  const hidden = tasks.length - shown.length;
   const dueToday = open.filter((x) => x.due && x.due <= today).length;
   const routineCount = useAppState((s) => s.routines.length);
 
@@ -65,17 +68,20 @@ export default function Matrix() {
       {/* When it scrolls, the end of the matrix can scroll clear of the add button. */}
       <Screen scroll={short} bottomInset={short ? fabBottom + FAB + 6 : tabInset + 6}>
         <Animated.View entering={FadeInDown.duration(450)} style={styles.header}>
-          <Pressable
-            onPress={() => (tap(), router.push('/calendar'))}
-            accessibilityRole="button"
-            accessibilityLabel="Calendar"
-            hitSlop={8}
-            style={[styles.calBtn, { backgroundColor: t.surface, borderColor: t.line }]}>
-            <Icon name="calendar" color={t.text} size={20} />
-          </Pressable>
-
-          <Text variant="label">Priorities</Text>
-          <Text variant="title">Eisenhower Matrix</Text>
+          <View style={styles.titleRow}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="label">Priorities</Text>
+              <Text variant="title">Eisenhower Matrix</Text>
+            </View>
+            <Pressable
+              onPress={() => (tap(), router.push('/calendar'))}
+              accessibilityRole="button"
+              accessibilityLabel="Calendar"
+              hitSlop={8}
+              style={[styles.calBtn, { backgroundColor: t.surface, borderColor: t.line }]}>
+              <Icon name="calendar" color={t.text} size={20} />
+            </Pressable>
+          </View>
           <View style={styles.subRow}>
             <Text variant="small" style={{ flex: 1 }}>
               {open.length === 0
@@ -121,14 +127,12 @@ export default function Matrix() {
             <Text variant="caption" color="text" style={{ flex: 1 }}>
               {!filtering
                 ? 'Showing every task.'
-                : energy === 1
-                  ? 'Low energy: showing Quick tasks only.'
-                  : energy === 2
-                    ? 'Medium energy: Deep work is hidden for today.'
-                    : 'High energy: Deep work first.'}
+                : energy === 3
+                  ? 'High energy: Deep work first.'
+                  : `${energy === 1 ? 'Low' : 'Medium'} energy: ${hidden ? `${hidden} bigger ${hidden === 1 ? 'task' : 'tasks'} hidden.` : 'every task fits today.'}`}
             </Text>
             <Text variant="caption" strong color="accent">
-              {filtering ? (energy === 3 ? 'Usual order' : 'Show all') : 'Fit my energy'}
+              {filtering && energy !== 3 && !hidden ? '' : filtering ? (energy === 3 ? 'Usual order' : 'Show all') : 'Fit my energy'}
             </Text>
           </Tappable>
         )}
@@ -147,7 +151,7 @@ export default function Matrix() {
                   key={info.id}
                   entering={FadeInDown.delay(80 * (start + i)).duration(420)}
                   style={{ flex: 1 }}>
-                  <QuadrantCard q={info.id} tasks={shown} keepOrder={filtering && energy === 3} today={today} onOpen={(task) => setSheet({ open: true, task })} />
+                  <QuadrantCard q={info.id} tasks={shown} hidden={openTasks(tasks, info.id).length - openTasks(shown, info.id).length} onShowAll={() => setShowAll(true)} onAdd={() => setSheet({ open: true, task: null, q: info.id })} keepOrder={filtering && energy === 3} today={today} onOpen={(task) => setSheet({ open: true, task })} />
                 </Animated.View>
               ))}
             </View>
@@ -165,14 +169,35 @@ export default function Matrix() {
         </Pressable>
       </Animated.View>
 
-      <TaskSheet visible={sheet.open} task={sheet.task} onClose={() => setSheet({ open: false })} />
+      <TaskSheet visible={sheet.open} task={sheet.task} defaultQuadrant={sheet.q} onClose={() => setSheet({ open: false })} />
     </View>
   );
 }
 
-function QuadrantCard({ q, tasks, today, onOpen, keepOrder }: { q: Quadrant; tasks: Task[]; today: string; onOpen: (t: Task) => void; keepOrder?: boolean }) {
+function QuadrantCard({
+  q,
+  tasks,
+  hidden,
+  today,
+  onOpen,
+  onAdd,
+  onShowAll,
+  keepOrder,
+}: {
+  q: Quadrant;
+  tasks: Task[];
+  /** Open tasks here that today's energy hides. */
+  hidden: number;
+  today: string;
+  onOpen: (t: Task) => void;
+  onAdd: () => void;
+  onShowAll: () => void;
+  keepOrder?: boolean;
+}) {
   const t = useTheme();
-  const { color, soft } = useQuadrantColors(q);
+  // On a 320 dp phone the numeral makes way for the name.
+  const narrow = useWindowDimensions().width < 360;
+  const { color, ink, soft } = useQuadrantColors(q);
   const info = quadrantOf(q);
   const name = useQuadrantNames()(q);
   // On a high-energy day deep work comes first; otherwise the usual order (arranged, then due).
@@ -185,12 +210,12 @@ function QuadrantCard({ q, tasks, today, onOpen, keepOrder }: { q: Quadrant; tas
       <LinearGradient colors={[soft, withAlpha(soft, 0)]} style={styles.cardTint} pointerEvents="none" />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${name}, ${info.meaning}, ${list.length} open`}
+        accessibilityLabel={`${name}, ${info.meaning}, ${list.length} open${hidden ? `, ${hidden} hidden for today` : ''}`}
         onPress={() => (tap(), router.push({ pathname: '/quadrant/[q]', params: { q: String(q) } }))}
         style={styles.cardHead}>
         <View style={styles.cardTitleRow}>
-          <QuadrantChip q={q} size={24} />
-          <Text variant="headingSm" style={{ color, flex: 1 }} numberOfLines={1}>
+          {!narrow && <QuadrantChip q={q} size={24} />}
+          <Text variant="headingSm" style={{ color: ink, flex: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
             {name}
           </Text>
           {list.length > 0 && (
@@ -201,22 +226,34 @@ function QuadrantCard({ q, tasks, today, onOpen, keepOrder }: { q: Quadrant; tas
             </View>
           )}
         </View>
-        <Text variant="caption" numberOfLines={1}>
+        <Text variant="caption" numberOfLines={2}>
           {info.meaning}
         </Text>
       </Pressable>
 
       {list.length === 0 && doneToday.length === 0 ? (
-        <View style={styles.empty}>
-          <Text variant="caption" color="textMuted" center>
-            No tasks
+        <Pressable
+          style={[styles.empty, q === 4 && { paddingBottom: FAB_CLEAR }]}
+          onPress={() => (tap(), hidden ? onShowAll() : onAdd())}
+          accessibilityRole="button"
+          accessibilityLabel={hidden ? `${hidden} hidden for today. Show all` : `Add a task to ${name}`}>
+          <Text variant="caption" center>
+            {hidden ? `${hidden} kept for a day with more energy` : info.hint}
           </Text>
-        </View>
+          <Text variant="caption" strong center style={{ color: ink }}>
+            {hidden ? 'Show' : 'Add a task'}
+          </Text>
+        </Pressable>
       ) : (
-        <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 6 }}>
+        <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: q === 4 ? FAB_CLEAR : 22 }}>
           {[...list, ...doneToday].map((task) => (
             <TaskRow key={task.id} task={task} today={today} onOpen={onOpen} compact />
           ))}
+          {hidden > 0 && (
+            <Pressable onPress={() => (tap(), onShowAll())} accessibilityRole="button" accessibilityLabel={`${hidden} hidden for today. Show all`} hitSlop={6} style={styles.more}>
+              <Text variant="caption">+{hidden} hidden for today</Text>
+            </Pressable>
+          )}
         </ScrollView>
       )}
       <LinearGradient colors={[withAlpha(t.surface, 0), t.surface]} style={styles.fade} pointerEvents="none" />
@@ -231,7 +268,8 @@ const styles = StyleSheet.create({
   header: { gap: 2, marginTop: 8 },
   routineChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.pill, borderWidth: 1 },
   subRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  calBtn: { position: 'absolute', right: 0, top: 0, width: 42, height: 42, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  calBtn: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   grid: { flex: 1, gap: 12, marginTop: 4 },
   gridRow: { flex: 1, flexDirection: 'row', gap: 12 },
   card: { flex: 1, borderRadius: Radius.lg, borderWidth: 1, paddingHorizontal: Spacing.cardCompact, paddingTop: Spacing.cardCompact, overflow: 'hidden' },
@@ -240,7 +278,8 @@ const styles = StyleSheet.create({
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   count: { minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 28 },
-  empty: { flex: 1, justifyContent: 'center', paddingBottom: 24 },
+  empty: { flex: 1, justifyContent: 'center', gap: 6, paddingBottom: 24 },
+  more: { paddingVertical: 6 },
   fab: { position: 'absolute' },
   fabBtn: {
     width: FAB,

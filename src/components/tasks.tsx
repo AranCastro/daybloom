@@ -57,7 +57,7 @@ import {
 export function useQuadrantColors(q: Quadrant) {
   const dark = useIsDark();
   const info = quadrantOf(q);
-  return { color: dark ? info.color.dark : info.color.light, soft: dark ? info.soft.dark : info.soft.light };
+  return { color: dark ? info.color.dark : info.color.light, ink: dark ? info.ink.dark : info.ink.light, soft: dark ? info.soft.dark : info.soft.light };
 }
 
 export function QuadrantChip({ q, size = 26 }: { q: Quadrant; size?: number }) {
@@ -183,7 +183,7 @@ export function StepProgress({ task, compact }: { task: Task; compact?: boolean 
           <View style={{ width: `${Math.round((p.done / p.total) * 100)}%`, height: '100%', borderRadius: 3, backgroundColor: color }} />
         </View>
         <Text variant="caption" style={styles.tabular}>
-          {p.done}/{p.total} steps
+          {p.done}/{p.total}{compact ? '' : ' steps'}
         </Text>
       </View>
       {!!p.next && !compact && (

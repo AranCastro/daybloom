@@ -24,6 +24,7 @@ export type IconName =
   | 'flag'
   | 'chat'
   | 'play'
+  | 'start'
   | 'close'
   | 'refresh'
   | 'star'
@@ -133,6 +134,7 @@ export function Icon({ name, size = 22, color, strokeWidth = 1.8, fill = 'none' 
       {name === 'trash' && (
         <Path d="M4.5 7h15M9.5 7V5a1 1 0 011-1h3a1 1 0 011 1v2M6.5 7l.9 11.2A2 2 0 009.4 20h5.2a2 2 0 002-1.8L17.5 7M10 11v5M14 11v5" {...p} />
       )}
+      {name === 'start' && <Path d="M8 5.6v12.8a.8.8 0 001.2.7l10-6.4a.8.8 0 000-1.4l-10-6.4A.8.8 0 008 5.6z" {...p} />}
       {name === 'play' && (
         <>
           <Path d="M7.5 7.5h9a4.5 4.5 0 014.4 5.5l-.8 3.6a2.3 2.3 0 01-4 .9L14.3 15.5H9.7l-1.8 2a2.3 2.3 0 01-4-.9L3.1 13a4.5 4.5 0 014.4-5.5z" {...p} />

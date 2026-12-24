@@ -1,12 +1,12 @@
 /**
- * Floating pill tab bar. The bar keeps one width whichever tab is on show; the active pill
- * glides between tabs (a spring layout transition) and its label fades in, so nothing jumps.
+ * Floating pill tab bar. Every tab shows its name under its icon, so none has to be guessed;
+ * the active one gets a filled pill behind the icon. Tabs keep equal widths, so nothing jumps.
  * On iOS 26 and later the bar is Liquid Glass.
  */
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, IconName } from '@/components/icons';
@@ -24,8 +24,6 @@ const ICONS: Record<string, IconName> = {
   play: 'play',
 };
 
-/** The active tab takes this many shares of the width; the others one each. */
-const ACTIVE_SHARE = 2.5;
 const glass = Platform.OS === 'ios' && isLiquidGlassAvailable();
 
 export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
@@ -41,8 +39,8 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
     const focused = state.index === index;
     const title = descriptors[route.key].options.title ?? route.name;
     return (
-      <Animated.View key={route.key} layout={LinearTransition.springify().damping(18).stiffness(180)} style={{ flex: focused ? ACTIVE_SHARE : 1 }}>
         <Pressable
+          key={route.key}
           accessibilityRole="tab"
           aria-selected={focused}
           accessibilityLabel={title}
@@ -53,17 +51,18 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
               navigation.navigate(route.name);
             }
           }}
-          style={[styles.item, focused && { backgroundColor: t.brand }]}>
-          <Icon name={ICONS[route.name] ?? 'sun'} color={focused ? t.brandText : t.textSecondary} size={21} />
-          {focused && (
-            <Animated.View entering={FadeIn.duration(220).delay(90)} style={styles.labelBox}>
-              <Text variant="caption" strong numberOfLines={1} style={{ color: t.brandText }}>
-                {title}
-              </Text>
-            </Animated.View>
-          )}
+          style={styles.item}>
+          <View style={styles.iconBox}>
+            {focused && <Animated.View entering={ZoomIn.duration(180)} style={[styles.pill, { backgroundColor: t.brand }]} />}
+            {/* Its own layer: on the web an absolute pill would otherwise paint over the icon. */}
+            <View style={styles.icon}>
+              <Icon name={ICONS[route.name] ?? 'sun'} color={focused ? t.brandText : t.textSecondary} size={20} />
+            </View>
+          </View>
+          <Text variant="micro" strong numberOfLines={1} maxFontSizeMultiplier={1.15} color={focused ? 'text' : 'textSecondary'}>
+            {title}
+          </Text>
         </Pressable>
-      </Animated.View>
     );
   });
 
@@ -88,18 +87,15 @@ const styles = StyleSheet.create({
     height: TabBarHeight,
     borderRadius: Radius.pill,
     borderWidth: 1,
-    padding: 6,
-    gap: 3,
+    paddingHorizontal: 10,
   },
   item: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    borderRadius: Radius.pill,
-    overflow: 'hidden',
+    gap: 3,
   },
-  labelBox: { flexShrink: 1 },
+  iconBox: { width: 46, height: 28, alignItems: 'center', justifyContent: 'center' },
+  icon: { zIndex: 1 },
+  pill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: Radius.pill },
 });

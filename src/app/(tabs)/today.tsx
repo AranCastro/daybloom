@@ -23,6 +23,7 @@ import { useScene } from '@/components/garden-sky';
 import { checkInLine } from '@/lib/weather';
 import { festivalNear } from '@/lib/thottam';
 import { PookalamArt } from '@/components/pookalam';
+import { DayGlanceCard } from '@/components/day-glance';
 import { DayNotesCard } from '@/components/day-notes';
 import { GoodDayMemory, GoodDayPrompt } from '@/components/good-days';
 import { MoodDot, MoodOrb } from '@/components/mood-orb';
@@ -42,8 +43,6 @@ import { addDays, dayKey, fromKey, greetingFor, prettyDate, weekdayShort } from 
 import { isLow, MOODS, MoodValue, moodOf } from '@/lib/moods';
 import { BadgeCelebration } from '@/components/badge';
 import { WeeklyBackupCard } from '@/components/backup';
-import { Flower } from '@/components/flower';
-import { flowerOf } from '@/lib/flowers';
 import { remaining, sessionsOn } from '@/lib/focus';
 import { gameForMood } from '@/lib/games';
 import { awardBadges, openTasks, peopleIn, Person, recordMood, Task, useAppState, hapticsOn } from '@/lib/store';
@@ -175,14 +174,6 @@ export default function Today() {
         </View>
       </Animated.View>
 
-      {!fresh && (
-        <Animated.View entering={enter(0)} style={styles.stack}>
-          <TodayBlooms today={today} />
-          <FestivalCard today={today} />
-          <WeeklyBackupCard />
-        </Animated.View>
-      )}
-
       {showPicker ? (
         <Animated.View entering={FadeIn.duration(400)} key="picker">
           <Card style={styles.hero} tone={fresh ? 'raised' : 'surface'}>
@@ -191,7 +182,7 @@ export default function Today() {
                 Start here
               </Text>
             )}
-            <Text variant="heading" center>
+            <Text variant="title" center>
               How does today feel?
             </Text>
             <Text variant="small" center>
@@ -231,7 +222,7 @@ export default function Today() {
               <Animated.View entering={after(0)}>
                 <MoodTagPicker day={today} mood={todayMood.value} />
               </Animated.View>
-              <Animated.View entering={after(1)}>
+              <Animated.View entering={after(1)} style={{ marginTop: 10 }}>
                 <PlacePicker day={today} />
               </Animated.View>
               <Animated.View entering={after(2)}>
@@ -249,6 +240,15 @@ export default function Today() {
             </Card>
           </Animated.View>
         )
+      )}
+
+      {/* Below the check-in, so the day's question comes first and the card does not move as it is answered. */}
+      {!fresh && (
+        <Animated.View entering={enter(0)} style={styles.stack}>
+          <DayGlanceCard today={today} />
+          <FestivalCard today={today} />
+          <WeeklyBackupCard />
+        </Animated.View>
       )}
 
       {todayMood?.value === 1 && !editing && <GoodDayMemory day={today} />}
@@ -397,38 +397,7 @@ function FestivalCard({ today: day }: { today: string }) {
   );
 }
 
-/** Today's flowers from every activity, one tap from the garden. */
-function TodayBlooms({ today: day }: { today: string }) {
-  const t = useTheme();
-  const garden = useAppState((s) => s.garden);
-  const today = garden.filter((b) => dayKey(new Date(b.at)) === day);
-  return (
-    <Tappable
-      accessibilityLabel={`${today.length} flowers today. Open garden`}
-      onPress={() => router.navigate('/journey')}
-      radius={Radius.md}
-      style={[styles.blooms, { backgroundColor: t.surface, borderColor: t.line }]}>
-      <Icon name="leaf" color={t.success} size={18} />
-      {today.length ? (
-        <View style={styles.bloomRow}>
-          {today.slice(0, 7).map((b) => (
-            <Flower key={b.id} kind={flowerOf(b.flower)} size={24} />
-          ))}
-          <Text variant="small" style={{ marginLeft: 4 }}>
-            {today.length} {today.length === 1 ? 'bloom' : 'blooms'} today
-          </Text>
-        </View>
-      ) : (
-        <Text variant="small" style={{ flex: 1 }}>
-          Check in, finish a task or focus to grow today&apos;s first flower.
-        </Text>
-      )}
-      <Icon name="arrow" color={t.textMuted} size={16} />
-    </Tappable>
-  );
-}
-
-/** Pomodoro entry point with today's flowers. */
+/** Pomodoro entry point. */
 function FocusTimerCard({ today }: { today: string }) {
   const t = useTheme();
   const active = useAppState((s) => s.focus.active);
@@ -468,13 +437,6 @@ function FocusTimerCard({ today }: { today: string }) {
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="bodyStrong">{ready ? 'Collect your flower' : active ? 'Focus timer' : 'Start a focus session'}</Text>
         <Text variant="small">{line}</Text>
-        {todays.length > 0 && (
-          <View style={{ flexDirection: 'row', marginTop: 2 }}>
-            {todays.slice(0, 8).map((s) => (
-              <Flower key={s.at} kind={flowerOf(s.flower)} size={22} />
-            ))}
-          </View>
-        )}
       </View>
       <Icon name="arrow" color={t.textMuted} size={20} />
     </Tappable>
@@ -672,8 +634,6 @@ const styles = StyleSheet.create({
   gameLink: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: Radius.lg, borderWidth: 1 },
   gameIcon: { width: 44, height: 44, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   streakChip: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 40, paddingHorizontal: 12, borderRadius: Radius.pill, borderWidth: 1 },
-  blooms: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: Spacing.cardCompact, borderRadius: Radius.md, borderWidth: 1 },
-  bloomRow: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   gear: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   reach: { gap: 10, paddingTop: 10 },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

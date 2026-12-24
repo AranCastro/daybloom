@@ -10,6 +10,9 @@ export function Flower({ kind, size = 64, stem = false }: { kind: FlowerKind; si
   const len = kind.shape === 'thin' ? 30 : n > 10 ? 28 : 30;
   const wid = kind.shape === 'thin' ? 5.5 : kind.shape === 'pointed' ? (n > 10 ? 7 : 10) : n > 10 ? 8 : 14;
   const petals = Array.from({ length: n }, (_, i) => (360 / n) * i);
+  // White petals would vanish on a white card, so they get a warm outline instead of the faint one.
+  const pale = kind.petal === '#FFFFFF';
+  const edge = { stroke: pale ? '#CDBE9F' : 'rgba(0,0,0,0.08)', strokeWidth: pale ? 2 : 0.8 };
   const inner = kind.rarity === 'legendary' || n <= 8;
 
   return (
@@ -29,8 +32,7 @@ export function Flower({ kind, size = 64, stem = false }: { kind: FlowerKind; si
               key={deg}
               d={`M${c} ${cy} C ${c - wid} ${cy - len * 0.45}, ${c - wid * 0.6} ${cy - len * 0.9}, ${c} ${cy - len - 6} C ${c + wid * 0.6} ${cy - len * 0.9}, ${c + wid} ${cy - len * 0.45}, ${c} ${cy} Z`}
               fill={kind.petal}
-              stroke="rgba(0,0,0,0.08)"
-              strokeWidth={0.8}
+              {...edge}
               transform={`rotate(${deg} ${c} ${cy})`}
             />
           ) : (
@@ -41,8 +43,7 @@ export function Flower({ kind, size = 64, stem = false }: { kind: FlowerKind; si
               rx={wid / 2}
               ry={len * 0.62}
               fill={kind.petal}
-              stroke="rgba(0,0,0,0.08)"
-              strokeWidth={0.8}
+              {...edge}
               transform={`rotate(${deg} ${c} ${cy})`}
             />
           ),

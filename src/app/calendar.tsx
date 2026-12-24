@@ -91,7 +91,7 @@ export default function CalendarScreen() {
         {open.length === 0 && done.length === 0 && late.length === 0 && <Text variant="small">Nothing due on this day.</Text>}
         {late.length > 0 && (
           <>
-            <Text variant="label" style={{ color: t.accent }}>
+            <Text variant="label" color="accent">
               Late · {late.length}
             </Text>
             {late.map((task) => (

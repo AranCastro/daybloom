@@ -17,6 +17,8 @@ export type CircleInfo = {
   /** Pre-written opener. Deliberately says nothing about mood. */
   opener: string;
   color: { light: string; dark: string };
+  /** The colour as text on the soft tint: darker in light mode, so it passes 4.5:1. */
+  ink: { light: string; dark: string };
   soft: { light: string; dark: string };
 };
 
@@ -30,6 +32,7 @@ export const CIRCLE: readonly CircleInfo[] = [
     mode: 'call',
     opener: 'Are you free for a call?',
     color: { light: '#C0573A', dark: '#F0936B' },
+    ink: { light: '#A84527', dark: '#F0936B' },
     soft: { light: '#F8E3D8', dark: '#3A2A22' },
   },
   {
@@ -41,6 +44,7 @@ export const CIRCLE: readonly CircleInfo[] = [
     mode: 'call',
     opener: 'Free for a quick call sometime today?',
     color: { light: '#2A7BA0', dark: '#7CC3E0' },
+    ink: { light: '#1F6485', dark: '#7CC3E0' },
     soft: { light: '#DDEEF6', dark: '#15293A' },
   },
   {
@@ -52,6 +56,7 @@ export const CIRCLE: readonly CircleInfo[] = [
     mode: 'message',
     opener: 'Hey, thinking of you. How have you been?',
     color: { light: '#8656AC', dark: '#C49BE3' },
+    ink: { light: '#744699', dark: '#C49BE3' },
     soft: { light: '#EFE3F7', dark: '#2C2036' },
   },
   {
@@ -63,6 +68,7 @@ export const CIRCLE: readonly CircleInfo[] = [
     mode: 'message',
     opener: "Hey! What's new with you?",
     color: { light: '#5F7F22', dark: '#B3CB6D' },
+    ink: { light: '#4C6619', dark: '#B3CB6D' },
     soft: { light: '#EAF0D8', dark: '#252C14' },
   },
 ];
