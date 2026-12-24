@@ -50,7 +50,10 @@ export type IconName =
   | 'pin'
   | 'map'
   | 'gift'
-  | 'image';
+  | 'image'
+  | 'stand'
+  | 'bolt'
+  | 'search';
 
 type Props = { name: IconName; size?: number; color: string; strokeWidth?: number; fill?: string };
 
@@ -99,6 +102,12 @@ export function Icon({ name, size = 22, color, strokeWidth = 1.8, fill = 'none' 
         <>
           <Path d="M4 11V9.5A3.5 3.5 0 017.5 6H19M16 3l3 3-3 3" {...p} />
           <Path d="M20 13v1.5a3.5 3.5 0 01-3.5 3.5H5M8 21l-3-3 3-3" {...p} />
+        </>
+      )}
+      {name === 'search' && (
+        <>
+          <Circle cx={10.8} cy={10.8} r={6.3} {...p} />
+          <Path d="M15.5 15.5l4.7 4.7" {...p} />
         </>
       )}
       {name === 'bell' && (
@@ -170,6 +179,13 @@ export function Icon({ name, size = 22, color, strokeWidth = 1.8, fill = 'none' 
         </>
       )}
       {name === 'wind' && <Path d="M3 9h11a2.8 2.8 0 10-2.8-2.8M3 13h15a2.8 2.8 0 11-2.8 2.8M3 17h8" {...p} />}
+      {name === 'stand' && (
+        <>
+          <Path d="M5.2 4.5h13.6A1.7 1.7 0 0120.5 6.2v7.6a1.7 1.7 0 01-1.7 1.7H5.2a1.7 1.7 0 01-1.7-1.7V6.2a1.7 1.7 0 011.7-1.7z" {...p} />
+          <Path d="M12 7.8v2.6l1.8 1.1M9.5 15.5L8 20h8l-1.5-4.5" {...p} />
+        </>
+      )}
+      {name === 'bolt' && <Path d="M13 3L5.5 13.5H11L10 21l7.5-10.5H12z" {...p} />}
       {name === 'storm' && (
         <>
           <Path d="M7 14.5a4 4 0 01-.6-7.9A5.5 5.5 0 0117 7.5a3.5 3.5 0 01.5 7" {...p} />

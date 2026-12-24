@@ -1,7 +1,7 @@
 /** Streak and badge collection. */
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Medal, tierLabel } from '@/components/badge';
@@ -11,6 +11,7 @@ import { Card, Screen, tap } from '@/components/ui';
 import { inkOn, Radius, Shadow } from '@/constants/theme';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
+import { SKY_ART } from '@/lib/art';
 import { BADGES, REST_DAY_AFTER, streakInfo } from '@/lib/badges';
 import { addDays, dayKey, fromKey, shortDate, weekdayShort } from '@/lib/dates';
 import { awardBadges, useAppState } from '@/lib/store';
@@ -39,7 +40,11 @@ export default function BadgesScreen() {
 
       <Animated.View entering={FadeInDown.duration(400)} style={[styles.hero, { backgroundColor: t.accentSoft }, !dark && Shadow.md]}>
         <View style={styles.flameRow}>
-          <Icon name="flame" color={t.accent} size={44} fill={s.current > 0 ? t.accent : 'none'} />
+          {s.current > 0 ? (
+            <Image source={SKY_ART.flame} style={{ width: 60, height: 70 }} resizeMode="contain" fadeDuration={0} accessible={false} />
+          ) : (
+            <Icon name="flame" color={t.accent} size={44} />
+          )}
           <Text variant="display" style={styles.bigNumber}>
             {s.current}
           </Text>
@@ -74,7 +79,7 @@ export default function BadgesScreen() {
                     { backgroundColor: on ? t.accent : 'transparent', borderColor: on ? t.accent : t.line },
                     isToday && !on && { borderStyle: 'dashed', borderColor: t.text },
                   ]}>
-                  {on && <Icon name="check" color={inkOn(t.accent)} size={12} strokeWidth={2.6} />}
+                  {on && <Icon name="check" color={inkOn(t.accent)} size={11} strokeWidth={2.6} />}
                 </View>
                 <Text variant="micro" color={isToday ? 'text' : 'textMuted'}>
                   {weekdayShort(d).slice(0, 1)}
@@ -136,10 +141,11 @@ const styles = StyleSheet.create({
   flameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statRow: { flexDirection: 'row', alignSelf: 'stretch', marginTop: 12 },
   days: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
-  day: { alignItems: 'center', gap: 4 },
-  dayDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  day: { flex: 1, alignItems: 'center', gap: 4 },
+  // Fourteen in a row: they shrink on narrow screens rather than run off the card.
+  dayDot: { width: '92%', maxWidth: 20, aspectRatio: 1, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   restNote: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },
   cell: { width: '33.33%', padding: 5 },
-  badgeCard: { borderRadius: Radius.md, borderWidth: 1, padding: 10, alignItems: 'center', gap: 6, minHeight: 150 },
+  badgeCard: { borderRadius: Radius.md, borderWidth: 1, padding: 10, alignItems: 'center', gap: 6, minHeight: 158 },
 });

@@ -1,0 +1,298 @@
+/**
+ * Desk clock: Daybloom on its stand or charger, turned on its side. Five faces to swipe through
+ * (hour flower, numerals, focus timer, garden, today's tasks), with a dim red look at night.
+ */
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { router, useIsFocused } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { BloomFace } from '@/components/desk/bloom-face';
+import { DayFace } from '@/components/desk/day-face';
+import { DeskButton } from '@/components/desk/desk-button';
+import { INK, Ink, Line, NIGHT_INK } from '@/components/desk/face';
+import { FocusFace, Reward } from '@/components/desk/focus-face';
+import { GardenFace } from '@/components/desk/garden-face';
+import { NumeralsFace } from '@/components/desk/numerals-face';
+import { haptic } from '@/components/games/fx';
+import { Icon } from '@/components/icons';
+import { tap } from '@/components/ui';
+import { useAppActive } from '@/hooks/use-app-active';
+import { useBattery } from '@/hooks/use-battery';
+import { useNow } from '@/hooks/use-now';
+import { LARGE_SCREEN_DP } from '@/hooks/use-phone-portrait';
+import { useReduceMotion } from '@/hooks/use-reduce-motion';
+import { lockNow, useLock } from '@/lib/app-lock';
+import { dayKey } from '@/lib/dates';
+import { BATTERY_AWAKE_MS, driftAt, isNight, nextLine } from '@/lib/desk-clock';
+import { completeIfOver, completeFocus, fmtClock, remaining } from '@/lib/focus';
+import { DESK_FACES, DESK_FINISHES, DeskFace, DeskFinish, getState, setSettings, useAppState } from '@/lib/store';
+
+const FACE_NAME: Record<DeskFace, string> = { bloom: 'Flower', numerals: 'Numerals', focus: 'Focus', garden: 'Garden', day: 'Today' };
+const FINISH: Record<DeskFinish, { name: string; color: string }> = {
+  marigold: { name: 'Marigold orange', color: '#F79433' },
+  jasmine: { name: 'Jasmine white', color: '#F6E9CC' },
+  kurinji: { name: 'Kurinji violet', color: '#8B78E6' },
+  leaf: { name: 'Leaf green', color: '#6CC592' },
+};
+const CONTROLS_MS = 5000;
+/** Height taken by the controls at the top, and again at the bottom. */
+const BAR = 66;
+
+export default function DeskClock() {
+  const { width: w, height: h } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
+  const appActive = useAppActive();
+  const on = focused && appActive;
+  const reduceMotion = useReduceMotion();
+  const prefs = useAppState((s) => s.settings);
+  const active = useAppState((s) => s.focus.active);
+  const tasks = useAppState((s) => s.tasks);
+  const lock = useLock();
+  const running = !!active && active.endAt !== null;
+
+  const now = useNow('minute', on);
+  const second = useNow('second', on && running);
+  const battery = useBattery(now.getMinutes());
+
+  // A running timer opens on its own face; otherwise the face used last.
+  const [index, setIndex] = useState(() => DESK_FACES.indexOf(active ? 'focus' : prefs.deskFace));
+  const pager = useRef<ScrollView>(null);
+  const scroll = useSharedValue(index * w);
+  const [reward, setReward] = useState<Reward | null>(null);
+  const [nightChoice, setNightChoice] = useState<boolean | null>(null);
+  const night = nightChoice ?? (prefs.deskNight && isNight(now));
+  const ink = night ? NIGHT_INK : INK;
+  const finish = night ? 'ember' : prefs.deskFinish;
+  const face = DESK_FACES[index];
+
+  /* Phones lie on their side here and stand upright again on leaving; larger screens turn freely. */
+  const phone = Math.min(w, h) < LARGE_SCREEN_DP;
+  useEffect(() => {
+    if (!phone || !focused || Platform.OS !== 'android') return;
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
+    return () => {
+      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    };
+  }, [phone, focused]);
+
+  // Keep the same face in view when the screen turns.
+  const place = useRef(index);
+  useEffect(() => {
+    pager.current?.scrollTo({ x: place.current * w, animated: false });
+    scroll.set(place.current * w);
+  }, [w, scroll]);
+
+  const go = (i: number) => {
+    place.current = i;
+    setIndex(i);
+    setSettings({ deskFace: DESK_FACES[i] });
+    pager.current?.scrollTo({ x: i * w, animated: !reduceMotion });
+  };
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, layoutMeasurement } = e.nativeEvent;
+    scroll.set(contentOffset.x);
+    // While the screen turns, the offset still belongs to the old width.
+    if (Math.abs(layoutMeasurement.width - w) > 1) return;
+    const i = Math.min(DESK_FACES.length - 1, Math.max(0, Math.round(contentOffset.x / w)));
+    if (Math.abs(contentOffset.x - i * w) > 2 || i === place.current) return;
+    place.current = i;
+    setIndex(i);
+    setSettings({ deskFace: DESK_FACES[i] });
+  };
+
+  /* A session that ends grows its flower here, whichever face is showing. */
+  const showFocus = useRef(() => {});
+  useEffect(() => {
+    showFocus.current = () => go(DESK_FACES.indexOf('focus'));
+  });
+  useEffect(() => {
+    if (!on || !running) return;
+    const a = getState().focus.active;
+    if (!a || remaining(a) > 0) return;
+    const id = setTimeout(() => {
+      const r = a.kind === 'focus' ? completeFocus() : (completeIfOver(), null);
+      haptic.success();
+      if (r) {
+        setReward(r);
+        showFocus.current();
+      }
+    }, 0);
+    return () => clearTimeout(id);
+  }, [on, running, second]);
+
+  /* Controls show on a tap and go away on their own, except for a screen reader. */
+  const [controls, setControls] = useState(true);
+  const [reader, setReader] = useState(false);
+  const [touched, setTouched] = useState(() => Date.now());
+  useEffect(() => {
+    // The web cannot tell, and always answers yes.
+    if (Platform.OS === 'web') return;
+    AccessibilityInfo.isScreenReaderEnabled().then(setReader).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('screenReaderChanged', setReader);
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (!controls || reader) return;
+    const id = setTimeout(() => setControls(false), CONTROLS_MS);
+    return () => clearTimeout(id);
+  }, [controls, reader, touched]);
+  const touch = () => setTouched(Date.now());
+  const pick = (deskFinish: DeskFinish) => {
+    touch();
+    setSettings({ deskFinish });
+  };
+
+  /* On the charger, or with a timer running, the screen stays on; on battery it may sleep after a while. */
+  const awake = on && (battery.plugged !== false || running || now.getTime() - touched < BATTERY_AWAKE_MS);
+  useEffect(() => {
+    if (!awake) return;
+    activateKeepAwakeAsync('desk').catch(() => {});
+    return () => {
+      deactivateKeepAwake('desk').catch(() => {});
+    };
+  }, [awake]);
+
+  // Left standing longer than the app lock allows, the rest of the app asks for the PIN again.
+  const lockAfter = lock.enabled ? Math.max(60, lock.after) * 1000 : null;
+  const limit = useRef(lockAfter);
+  useEffect(() => {
+    limit.current = lockAfter;
+  }, [lockAfter]);
+  useEffect(() => {
+    const opened = Date.now();
+    return () => {
+      if (limit.current !== null && Date.now() - opened >= limit.current) lockNow();
+    };
+  }, []);
+
+  // With the controls up, the face steps back to make room for them.
+  const back = useSharedValue(1);
+  const shown = controls || reader;
+  useEffect(() => {
+    back.set(reduceMotion ? Number(shown) : withTiming(Number(shown), { duration: 280 }));
+  }, [shown, reduceMotion, back]);
+  const free = w > h ? 1 - (BAR * 2) / h : 0.84;
+  const stepBack = useAnimatedStyle(() => ({ transform: [{ scale: 1 - (1 - free) * back.get() }] }));
+
+  const drift = driftAt(now);
+  const pad = { left: Math.max(insets.left, 16), right: Math.max(insets.right, 16) };
+  const inner = w - pad.left - pad.right;
+  const timer = active ? `${active.kind === 'break' ? 'Break' : 'Focus'}: ${fmtClock(remaining(active, second.getTime()))} left${running ? '' : ', paused'}` : null;
+  const line = timer ?? (lock.enabled ? null : nextLine(tasks, dayKey(now), now));
+  const common = { w: inner, h, now, night, finish, h24: prefs.clock24, ink, line } as const;
+
+  const wide = w > h;
+  const tinted = !night && (face === 'bloom' || face === 'numerals' || face === 'day');
+
+  return (
+    <View style={styles.root}>
+      <ScrollView
+        ref={pager}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        overScrollMode="never"
+        bounces={false}
+        contentOffset={{ x: index * w, y: 0 }}
+        scrollEventThrottle={16}
+        onScroll={onScroll}
+        onScrollBeginDrag={touch}>
+        {DESK_FACES.map((f, i) => (
+          <View key={f} style={{ width: w, height: h, overflow: 'hidden' }} accessibilityElementsHidden={i !== index} importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}>
+            {f === 'garden' && <GardenFace {...common} w={w} scroll={scroll} at={i} />}
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              accessible={false}
+              onPress={() => {
+                touch();
+                setControls(!controls);
+              }}
+            />
+            {f !== 'garden' && (
+              <Animated.View style={[StyleSheet.absoluteFill, { left: pad.left + drift.x, right: pad.right - drift.x, top: drift.y, bottom: -drift.y }, stepBack]} pointerEvents="box-none">
+                {f === 'bloom' && <BloomFace {...common} />}
+                {f === 'numerals' && <NumeralsFace {...common} />}
+                {f === 'focus' && <FocusFace {...common} now={running ? second : now} reward={reward} onCollect={() => setReward(null)} hideNames={lock.enabled} />}
+                {f === 'day' && <DayFace {...common} hideNames={lock.enabled} />}
+              </Animated.View>
+            )}
+          </View>
+        ))}
+      </ScrollView>
+
+      {shown && (
+        <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(260)} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+          <View style={[styles.top, { left: pad.left, right: pad.right, top: Math.max(insets.top, 12) }]} pointerEvents="box-none">
+            <View style={[styles.battery, { backgroundColor: ink.panel, borderColor: ink.line, opacity: battery.level === null ? 0 : 1 }]} accessible accessibilityLabel={battery.level === null ? undefined : `Battery ${battery.level}%${battery.plugged ? ', charging' : ''}`}>
+              {battery.plugged && <Icon name="bolt" color={ink.text} size={15} />}
+              <Line size={14} strong style={{ color: ink.text }}>{`${battery.level ?? 0}%`}</Line>
+            </View>
+            {wide && tinted && <Swatches value={prefs.deskFinish} ink={ink} onPick={pick} />}
+            <View style={styles.group}>
+              <Round icon="moon" label="Night look" on={night} ink={ink} onPress={() => (touch(), setNightChoice(!night))} />
+              <Round icon="close" label="Close the desk clock" ink={ink} onPress={() => (router.canGoBack() ? router.back() : router.replace('/today'))} />
+            </View>
+          </View>
+          <View style={[styles.bottom, { bottom: Math.max(insets.bottom, 12), left: pad.left, right: pad.right }]} pointerEvents="box-none">
+            {!wide && tinted && <Swatches value={prefs.deskFinish} ink={ink} onPick={pick} />}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabBar} contentContainerStyle={styles.tabs}>
+              {DESK_FACES.map((f, i) => (
+                <DeskButton key={f} ink={ink} title={FACE_NAME[f]} selected={i === index} onPress={() => (touch(), go(i))} />
+              ))}
+            </ScrollView>
+          </View>
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+function Swatches({ value, ink, onPick }: { value: DeskFinish; ink: Ink; onPick: (f: DeskFinish) => void }) {
+  return (
+    <View style={[styles.swatches, { backgroundColor: ink.panel, borderColor: ink.line }]} accessibilityRole="radiogroup">
+      {DESK_FINISHES.map((f) => (
+        <Pressable
+          key={f}
+          onPress={() => (tap(), onPick(f))}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: f === value }}
+          accessibilityLabel={FINISH[f].name}
+          style={styles.swatch}>
+          <View style={[styles.dot, { backgroundColor: FINISH[f].color, borderColor: f === value ? ink.text : 'transparent' }]} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function Round({ icon, label, on, ink, onPress }: { icon: 'moon' | 'close'; label: string; on?: boolean; ink: Ink; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={() => (tap(), onPress())}
+      accessibilityRole={on === undefined ? 'button' : 'switch'}
+      accessibilityState={on === undefined ? undefined : { checked: on }}
+      accessibilityLabel={label}
+      style={[styles.round, { backgroundColor: on ? ink.fill : ink.panel, borderColor: on ? ink.fill : ink.line }]}>
+      <Icon name={icon} color={on ? ink.onFill : ink.text} size={20} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#000000' },
+  top: { position: 'absolute', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  battery: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 34, paddingHorizontal: 13, borderRadius: 17, borderWidth: 1 },
+  group: { flexDirection: 'row', gap: 10 },
+  round: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  bottom: { position: 'absolute', alignItems: 'center', gap: 10 },
+  swatches: { flexDirection: 'row', borderRadius: 24, borderWidth: 1, paddingHorizontal: 6 },
+  swatch: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 3 },
+  tabBar: { flexGrow: 0, maxWidth: '100%' },
+  tabs: { gap: 8 },
+});

@@ -221,6 +221,11 @@ function settings(v: unknown): Partial<Settings> | undefined {
     focusSound: isStr,
     liveWeather: isBool,
     focusDnd: (x) => oneOf(x, ['ask', 'always', 'never'] as const),
+    deskFace: (x) => oneOf(x, ['bloom', 'numerals', 'focus', 'garden', 'day'] as const),
+    deskFinish: (x) => oneOf(x, ['marigold', 'jasmine', 'kurinji', 'leaf'] as const),
+    clock24: isBool,
+    deskNight: isBool,
+    deskOnCharge: isBool,
   });
   if (isNum(v.focusVolume)) out.focusVolume = Math.min(1, Math.max(0, v.focusVolume));
   return out;

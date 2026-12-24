@@ -337,6 +337,13 @@ export function setLockAfter(after: LockAfter) {
   if (saved) persist({ ...saved, after });
 }
 
+/** Locks at once, if the lock is on (leaving the desk clock after the phone stood unattended). */
+export function lockNow() {
+  if (!saved || locked) return;
+  locked = true;
+  emit();
+}
+
 /** Turns the lock off (after the PIN was confirmed in Settings). */
 export function disableLock() {
   locked = false;

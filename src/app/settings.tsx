@@ -174,6 +174,27 @@ export default function Settings() {
 
       <LiveWeatherCard />
 
+      <Card>
+        <Row
+          icon="stand"
+          title="Desk clock"
+          detail="Stand your phone on its side: a flower that opens with the hours, a focus timer and today's tasks"
+          onPress={() => router.push('/desk-clock')}
+          right={<Icon name="arrow" color={t.textMuted} size={18} />}
+        />
+        <Divider />
+        <SettingSwitch
+          title="Open when charging starts"
+          detail="If Daybloom is open on one of its main tabs. The screen stays on while charging."
+          value={prefs.deskOnCharge}
+          onChange={(deskOnCharge) => setSettings({ deskOnCharge })}
+        />
+        <Divider />
+        <SettingSwitch title="Red at night" detail="A dim red clock from 10 PM to 6 AM" value={prefs.deskNight} onChange={(deskNight) => setSettings({ deskNight })} />
+        <Divider />
+        <SettingSwitch title="24-hour time" detail="On the desk clock" value={prefs.clock24} onChange={(clock24) => setSettings({ clock24 })} />
+      </Card>
+
       <Card style={{ paddingVertical: 8 }}>
         <Row
           icon="grid"

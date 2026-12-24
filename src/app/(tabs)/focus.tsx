@@ -2,7 +2,7 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -16,7 +16,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Line } from 'react-native-svg';
 
-import { Bud, Flower } from '@/components/flower';
+import { Flower, Plant } from '@/components/flower';
+import { confirmStop } from '@/components/confirm-stop';
 import { Confetti, haptic } from '@/components/games/fx';
 import { Icon } from '@/components/icons';
 import { Text } from '@/components/text';
@@ -68,19 +69,6 @@ const TICK_MS = 5 * 60_000;
  */
 function presetFrom(value: string | undefined): FocusPreset | undefined {
   return value !== undefined && Object.hasOwn(PRESETS, value) ? (value as FocusPreset) : undefined;
-}
-
-function confirmStop(onYes: () => void) {
-  const title = 'Stop this session?';
-  const msg = 'The flower will not grow if you stop now.';
-  if (Platform.OS === 'web') {
-    if (globalThis.confirm?.(`${title}\n\n${msg}`)) onYes();
-    return;
-  }
-  Alert.alert(title, msg, [
-    { text: 'Keep going', style: 'cancel' },
-    { text: 'Stop', style: 'destructive', onPress: onYes },
-  ]);
 }
 
 export default function FocusScreen() {
@@ -252,11 +240,23 @@ export default function FocusScreen() {
           <Animated.View entering={FadeInDown.duration(400)} style={{ gap: 2 }}>
             <View style={styles.top}>
               <Text variant="label">{active?.kind === 'break' ? 'Break' : 'Focus'}</Text>
-              <View style={[styles.todayPill, { backgroundColor: t.surface, borderColor: t.line }]}>
-                <Icon name="leaf" color={t.success} size={15} />
-                <Text variant="small" strong color="text" style={styles.tabular}>
-                  {today.length} today
-                </Text>
+              <View style={styles.pills}>
+                <View style={[styles.todayPill, { backgroundColor: t.surface, borderColor: t.line }]}>
+                  <Icon name="leaf" color={t.success} size={15} />
+                  <Text variant="small" strong color="text" style={styles.tabular}>
+                    {today.length} today
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => (tap(), router.push('/desk-clock'))}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  style={[styles.todayPill, { backgroundColor: t.surface, borderColor: t.line }]}>
+                  <Icon name="stand" color={t.text} size={16} />
+                  <Text variant="small" strong color="text">
+                    Desk clock
+                  </Text>
+                </Pressable>
               </View>
             </View>
             <Text variant="title">
@@ -322,7 +322,7 @@ export default function FocusScreen() {
               />
             </Svg>
             <View style={[styles.face, { width: faceSize, height: faceSize, backgroundColor: t.surface }]}>
-              <Bud size={Math.round(faceSize * 0.36)} grow={active?.kind === 'focus' ? progress : 0} />
+              <Plant size={Math.round(faceSize * 0.46)} grow={active?.kind === 'focus' ? progress : 0} />
               <Text variant="display" accessibilityLabel={`${fmtClock(left)} remaining`}>
                 {fmtClock(left)}
               </Text>
@@ -566,6 +566,7 @@ function FocusStats({ sessions, garden }: { sessions: FocusSession[]; garden: Bl
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pills: { flexDirection: 'row', gap: 8 },
   todayPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.pill, borderWidth: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
   ringBox: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginVertical: 6 },

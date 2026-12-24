@@ -1,5 +1,5 @@
 /** Calendar: a month of due dates, coloured by quadrant. Pick a day to see, tick or add its tasks. */
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -17,6 +17,7 @@ import { useToday } from '@/hooks/use-today';
 import { dayKey, fromKey, prettyDate } from '@/lib/dates';
 import { moodOf } from '@/lib/moods';
 import { HeatLevel, levelOf, workByDay, workLine } from '@/lib/productivity';
+import { isDayKey } from '@/lib/sanitise';
 import { quadrantOf, sortOpen } from '@/lib/quadrants';
 import { Task, useAppState } from '@/lib/store';
 
@@ -28,7 +29,9 @@ export default function CalendarScreen() {
   const garden = useAppState((s) => s.garden);
   const sessions = useAppState((s) => s.focus.sessions);
   const today = useToday();
-  const [day, setDay] = useState(today);
+  // A note or task found in Search opens its own day.
+  const { day: asked } = useLocalSearchParams<{ day?: string }>();
+  const [day, setDay] = useState(asked && isDayKey(asked) ? asked : today);
   const [sheet, setSheet] = useState<{ open: boolean; task?: Task | null }>({ open: false });
 
   // One dot per task due that day, in its quadrant colour (finished ones fade).

@@ -8,6 +8,7 @@ import { AppState as RNAppState, Platform } from 'react-native';
 import { expectReturn } from '@/lib/app-lock';
 import { instanceId, nextDays, REMINDER_PREFIX, reminderId, toMinutes, type Routine } from '@/lib/routines';
 import { dayKey, fromKey } from '@/lib/dates';
+import type { Task } from '@/lib/store';
 
 const CHANNEL = 'daily-checkin';
 const FOCUS_CHANNEL = 'focus-timer';
@@ -30,6 +31,9 @@ const ROUTINE_CHANNEL = 'routine-gentle';
 export const ROUTINE_CATEGORY = 'daybloom-routine';
 export const ROUTINE_DONE = 'routine-done';
 export const ROUTINE_NOT_DONE = 'routine-not-done';
+/** A one-time task with a time: the same quiet reminder, with Done and Tomorrow buttons. */
+export const TASK_CATEGORY = 'daybloom-task';
+export const TASK_TOMORROW = 'task-tomorrow';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -101,6 +105,10 @@ export function prepareNotifications(): Promise<void> {
     await Notifications.setNotificationCategoryAsync(ROUTINE_CATEGORY, [
       { identifier: ROUTINE_DONE, buttonTitle: '✓ Done', options: { opensAppToForeground: false } },
       { identifier: ROUTINE_NOT_DONE, buttonTitle: '✕ Not done', options: { opensAppToForeground: false } },
+    ]).catch(() => undefined);
+    await Notifications.setNotificationCategoryAsync(TASK_CATEGORY, [
+      { identifier: ROUTINE_DONE, buttonTitle: '✓ Done', options: { opensAppToForeground: false } },
+      { identifier: TASK_TOMORROW, buttonTitle: 'Tomorrow', options: { opensAppToForeground: false } },
     ]).catch(() => undefined);
   })().catch(() => {
     setup = null;
@@ -228,22 +236,28 @@ const ROUTINE_LINES = ['A gentle reminder.', 'When you are ready.', 'One small t
 
 let routineChain: Promise<void> = Promise.resolve();
 
+/** An open one-time task with a day and a time, which gets a reminder of its own. */
+export function isTimed<T extends Pick<Task, 'done' | 'due' | 'at' | 'routineId'>>(t: T): t is T & { due: string; at: string } {
+  return !t.done && !t.routineId && !!t.due && !!t.at;
+}
+
 /**
  * Keeps the routine reminders in step with the routines: one quiet notification per time slot for
  * the next week, skipping any whose task is already done. Identified as "routine:<task id>", so a
- * reminder can tick its own task. Calls run one after another. `ask` may show the permission prompt
+ * reminder can tick its own task. One-time tasks with a time get one too. Calls run one after another. `ask` may show the permission prompt
  * (only when the user has just switched a reminder on).
  */
 export function syncRoutineReminders(
   routines: Routine[],
-  tasks: { id: string; done: boolean }[],
+  tasks: Pick<Task, 'id' | 'done' | 'title' | 'due' | 'at' | 'routineId'>[],
   ask = false,
   now: Date = new Date(),
   answered: (routineId: string, day: string, slot: number) => boolean = () => false,
 ): Promise<void> {
   if (Platform.OS === 'web') return Promise.resolve();
   const job = async () => {
-    const wanted = routines.some((r) => r.remind);
+    const timed = tasks.filter(isTimed);
+    const wanted = timed.length > 0 || routines.some((r) => r.remind);
     const ready = wanted && (ask ? await ensureReady() : (await prepareNotifications(), (await Notifications.getPermissionsAsync()).granted));
     const scheduled = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
     for (const n of scheduled) if (n.identifier.startsWith(REMINDER_PREFIX)) await Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {});
@@ -264,7 +278,12 @@ export function syncRoutineReminders(
     }
     if (!ready) return;
     const today = dayKey(now);
-    const jobs: { id: string; at: Date; title: string }[] = [];
+    const jobs: { id: string; at: Date; title: string; once?: boolean }[] = [];
+    for (const t of timed) {
+      const at = fromKey(t.due);
+      at.setHours(0, toMinutes(t.at), 0, 0);
+      if (at.getTime() > now.getTime() + 5_000) jobs.push({ id: t.id, at, title: t.title, once: true });
+    }
     for (const r of routines) {
       if (!r.remind) continue;
       for (const day of nextDays(r, today, ROUTINE_DAYS)) {
@@ -283,7 +302,7 @@ export function syncRoutineReminders(
         content: {
           title: j.title,
           body: `${ROUTINE_LINES[j.at.getDate() % ROUTINE_LINES.length]} Tap Done when it is finished.`,
-          categoryIdentifier: ROUTINE_CATEGORY,
+          categoryIdentifier: j.once ? TASK_CATEGORY : ROUTINE_CATEGORY,
           sound: false,
         },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: j.at, channelId: ROUTINE_CHANNEL },

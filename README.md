@@ -34,6 +34,27 @@ weather following the phone, and Thottam now says Poo Kolam.
   ticked, "I worked on it today", or a focus session on that task) grows one flower at the task's rare odds, and those
   flowers stay even if the task is unticked later; the full effort reward still comes when the task is finished. On a
   low- or medium-energy day, a big task with open steps stays in the matrix, because only its next step is asked.
+- **4.3: quick add, search, task times, and a faster, safer app.**
+  - *Quick add* (`src/lib/quick-add.ts`): "Pay rent tomorrow 6 pm" sets the day and time, and "Read news every morning"
+    makes a routine. The sheet shows what was understood; × keeps the words as typed.
+  - *Task times:* a one-time task with a day may have a time. A quiet reminder comes then, with Done and Tomorrow buttons.
+  - *Search* (`src/app/search.tsx`, from the Matrix): every task, step, routine and note, on the phone only.
+  - *Speed:* tabs are prepared while the app is idle (`use-preload-tabs.ts`), a hidden tab does not redraw until it is
+    opened (`hold-when-hidden.tsx`), and saving waits until the screen has answered the tap.
+  - *Safety:* a screen that fails shows Try again in its own place. If the saved data is damaged, its text is put aside
+    and the newest weekly copy is offered.
+  - *More 3D:* badges, streak flame, bubbles and the home-screen widgets. Today's mood ball leans towards the finger.
+- **4.2: desk clock and 3D art.**
+  - *Desk clock* (`src/app/desk-clock.tsx`, faces in `src/components/desk`): the phone on its side, on a stand or charger.
+    Five faces to swipe through: a flower that opens one petal an hour with a bee as the minute hand, large numerals, the
+    focus timer with a plant that grows, the garden under the sky of the hour, and today's tasks to tick off. Dim red from
+    10 PM to 6 AM. The picture moves a few pixels each minute to spare OLED screens. The screen stays on while charging or
+    while a timer runs, and for ten minutes on battery. With the app lock on, task names are hidden and leaving the clock
+    locks the app. It opens from Today, Focus and Settings, or by itself when charging starts with the app open (a setting,
+    off at first). It does not open from the lock screen.
+  - *3D art:* flowers, moods, sky, plant and numerals are pictures rendered ahead of time (`assets/3d`, about 1.9 MB), so
+    the app carries no 3D engine. To change them, edit `scripts/3d/scene.js`, run `node scripts/3d/render.js <folder>`, then
+    `python3 scripts/3d/pack.py <folder>`, which also writes `src/lib/art.ts`.
 - **4.1: clearer screens.** From a review of every screen at phone, small-phone (320 dp) and tablet sizes, light and dark:
   - *Tab bar:* every tab shows its name, not only the active one.
   - *Today:* the check-in comes first; a "Your day" card (`day-glance`) shows the day's tasks as a ring with flowers and

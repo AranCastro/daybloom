@@ -6,7 +6,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { Icon, IconName } from '@/components/icons';
@@ -15,6 +15,7 @@ import { Skeleton } from '@/components/ui';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useClock } from '@/hooks/use-today';
+import { SKY_ART } from '@/lib/art';
 import { setSettings, useAppState } from '@/lib/store';
 import { enableLiveWeather, Phase, phaseOf, refreshWeather, Season, seasonOf, Sky, useWeather } from '@/lib/weather';
 
@@ -89,20 +90,14 @@ export function GardenSky({ height }: { height: number }) {
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <LinearGradient colors={overcast ? OVERCAST[phase] : SKY[phase]} style={StyleSheet.absoluteFill} />
       {night && !overcast && <Stars height={height} />}
-      {!overcast || sky === 'cloudy' ? (
-        night ? (
-          <View style={[styles.moon, { top: height * 0.1 }]}>
-            <View style={[styles.moonBite, { backgroundColor: (overcast ? OVERCAST : SKY).night[0] }]} />
-          </View>
-        ) : (
-          // The glow is drawn as soft rings rather than a shadow, which Android does not draw.
-          <View style={[styles.sunBox, { top: (phase === 'day' ? height * 0.08 : height * 0.3) - 14, opacity: sky === 'cloudy' ? 0.6 : 1 }]}>
-            <View style={[styles.sunGlow, { width: 66, height: 66, opacity: 0.18, backgroundColor: phase === 'day' ? '#FFD66B' : '#FFB36B' }]} />
-            <View style={[styles.sunGlow, { width: 52, height: 52, opacity: 0.3, backgroundColor: phase === 'day' ? '#FFD66B' : '#FFB36B' }]} />
-            <View style={[styles.sun, { backgroundColor: phase === 'day' ? '#FFD66B' : '#FFB36B' }]} />
-          </View>
-        )
-      ) : null}
+      {(!overcast || sky === 'cloudy') && (
+        <Image
+          source={night ? SKY_ART.moon : SKY_ART.sun}
+          style={[styles.orb, { top: phase === 'day' || night ? height * 0.06 : height * 0.26, opacity: sky === 'cloudy' ? 0.7 : 1 }, night && styles.moon]}
+          fadeDuration={0}
+          accessible={false}
+        />
+      )}
       {Array.from({ length: clouds }, (_, i) => (
         <Cloud key={i} i={i} height={height} dark={sky === 'storm' || night} />
       ))}
@@ -167,15 +162,14 @@ function Stars({ height }: { height: number }) {
 }
 
 function Cloud({ i, height, dark }: { i: number; height: number; dark: boolean }) {
-  const left = [8, 46, 70, 26][i % 4];
-  const top = [0.08, 0.14, 0.05, 0.22][i % 4] * height;
-  const c = dark ? '#6B7285' : '#FFFFFF';
+  const width = [92, 74, 84, 66][i % 4];
   return (
-    <View style={{ position: 'absolute', left: `${left}%`, top, opacity: dark ? 0.8 : 0.9 }}>
-      <View style={{ width: 70, height: 22, borderRadius: 11, backgroundColor: c }} />
-      <View style={{ position: 'absolute', left: 14, top: -12, width: 30, height: 30, borderRadius: 15, backgroundColor: c }} />
-      <View style={{ position: 'absolute', left: 34, top: -8, width: 24, height: 24, borderRadius: 12, backgroundColor: c }} />
-    </View>
+    <Image
+      source={dark ? SKY_ART.cloudDark : SKY_ART.cloud}
+      style={{ position: 'absolute', left: `${[6, 44, 68, 26][i % 4]}%`, top: [0.04, 0.12, 0.02, 0.2][i % 4] * height, width, height: width * 0.625 }}
+      fadeDuration={0}
+      accessible={false}
+    />
   );
 }
 
@@ -217,11 +211,8 @@ function Lightning() {
 const styles = StyleSheet.create({
   hill: { position: 'absolute', bottom: '32%', height: '55%', borderTopLeftRadius: 999, borderTopRightRadius: 999 },
   grass: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  sunBox: { position: 'absolute', right: '12%', width: 66, height: 66, marginRight: -14, alignItems: 'center', justifyContent: 'center' },
-  sunGlow: { position: 'absolute', borderRadius: 999 },
-  sun: { width: 38, height: 38, borderRadius: 19 },
-  moon: { position: 'absolute', right: '14%', width: 30, height: 30, borderRadius: 15, backgroundColor: '#F4EFD8', overflow: 'hidden' },
-  moonBite: { position: 'absolute', left: 9, top: -5, width: 30, height: 30, borderRadius: 15 },
+  orb: { position: 'absolute', right: '10%', width: 62, height: 62 },
+  moon: { width: 44, height: 44 },
   puddle: { position: 'absolute', height: 10, borderRadius: 999, backgroundColor: 'rgba(190,220,240,0.7)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' },
   prompt: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: Radius.md, borderWidth: 1 },
   chip: { position: 'absolute', left: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radius.pill },

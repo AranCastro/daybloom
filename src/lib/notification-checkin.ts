@@ -9,9 +9,9 @@ import { dayKey } from '@/lib/dates';
 import { flowerOf } from '@/lib/flowers';
 import { readItem, writeItem } from '@/lib/kv';
 import { moodOf } from '@/lib/moods';
-import { CHECKIN_ACTIONS, notifyCheckinNoted, ROUTINE_DONE, ROUTINE_NOT_DONE } from '@/lib/reminders';
+import { CHECKIN_ACTIONS, notifyCheckinNoted, ROUTINE_DONE, ROUTINE_NOT_DONE, TASK_TOMORROW } from '@/lib/reminders';
 import { parseInstanceId, taskIdFromReminder } from '@/lib/routines';
-import { awardBadges, ensureRoutines, flushState, getState, markNotDone, recordMood, reloadState, setSlotMark, toggleTask } from '@/lib/store';
+import { awardBadges, ensureRoutines, flushState, getState, markNotDone, putOffTask, recordMood, reloadState, setSlotMark, toggleTask } from '@/lib/store';
 
 export const NOTIFICATION_TASK = 'daybloom-notification-action';
 
@@ -61,18 +61,19 @@ export async function handleCheckinAction(actionId: string, notificationId?: str
 }
 
 /**
- * The Done and Not done buttons on a routine reminder: tick that routine task (and grow its flower), or record it as not done, without
+ * The Done and Not done buttons on a routine reminder (and Done and Tomorrow on a one-time task's): tick that routine task (and grow its flower), or record it as not done, without
  * opening the app. Returns true when the action was a routine Done press that was handled.
  */
 export async function handleRoutineAction(actionId: string, notificationId?: string, date?: number): Promise<boolean> {
-  if (actionId !== ROUTINE_DONE && actionId !== ROUTINE_NOT_DONE) return false;
+  if (actionId !== ROUTINE_DONE && actionId !== ROUTINE_NOT_DONE && actionId !== TASK_TOMORROW) return false;
   const taskId = taskIdFromReminder(notificationId);
   if (!taskId || !claimAction(actionId, notificationId, date)) return false;
   reloadState();
   // The reminder may arrive before the app has added today's routine tasks.
   ensureRoutines();
   const task = getState().tasks.find((t) => t.id === taskId);
-  if (task && actionId === ROUTINE_NOT_DONE) markNotDone(taskId);
+  if (task && actionId === TASK_TOMORROW) putOffTask(taskId);
+  else if (task && actionId === ROUTINE_NOT_DONE) markNotDone(taskId);
   else if (task && !task.done) {
     toggleTask(taskId);
     awardBadges();

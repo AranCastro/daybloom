@@ -28,7 +28,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Bud } from '@/components/flower';
+import { Plant } from '@/components/flower';
 import { Icon, IconName } from '@/components/icons';
 import { Text } from '@/components/text';
 import { Fonts, MaxContentWidth, Radius, Shadow, Spacing } from '@/constants/theme';
@@ -231,7 +231,7 @@ export function Skeleton({ width, height, radius = Radius.pill, style }: { width
 export function EmptyState({ line, action, onAction, size = 64 }: { line: string; action?: string; onAction?: () => void; size?: number }) {
   return (
     <View style={styles.empty}>
-      <Bud size={size} grow={0.55} />
+      <Plant size={size * 1.35} grow={0.3} />
       <Text variant="small" center>
         {line}
       </Text>

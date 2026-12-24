@@ -13,6 +13,7 @@ import { Icon, IconName } from '@/components/icons';
 import { Text } from '@/components/text';
 import { tap } from '@/components/ui';
 import { Radius, Shadow, TabBarHeight, TabBarMinBottom } from '@/constants/theme';
+import { usePreloadTabs } from '@/hooks/use-preload-tabs';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
 
 const ICONS: Record<string, IconName> = {
@@ -31,6 +32,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const dark = useIsDark();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  usePreloadTabs({ state, navigation });
   const barWidth = Math.min(width - 24, 440);
   // Android elevation draws through a translucent fill, so the bar is opaque there.
   const fill = glass ? 'transparent' : Platform.OS === 'android' ? t.tabBarSolid : t.tabBar;

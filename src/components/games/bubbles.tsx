@@ -2,9 +2,8 @@
  * Bubble Pop. Zen: no timer, no way to lose. 60-second dash: pop as many as you can while
  * the bubbles speed up. Golden bubbles (rare) are worth 5. Every pop bursts into particles.
  */
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -23,6 +22,7 @@ import { Text } from '@/components/text';
 import { Button, Card } from '@/components/ui';
 import { Radius } from '@/constants/theme';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
+import { BUBBLE_ART } from '@/lib/art';
 import { gameOf } from '@/lib/games';
 import { recordGame, useAppState } from '@/lib/store';
 import { useAppActive } from '@/hooks/use-app-active';
@@ -184,8 +184,8 @@ export function BubblesGame() {
         <View style={styles.intro}>
           <Animated.View entering={FadeIn.duration(400)} style={[styles.introArt, { width: 300 * k, height: 210 * k }]}>
             {[0, 1, 2, 3].map((i) => (
-              <View key={i} style={[styles.introBubble, { width: ART.size[i] * k, height: ART.size[i] * k, left: ART.left[i] * k, top: ART.top[i] * k }]}>
-                <LinearGradient colors={i === 1 ? GOLD : PALETTE[i]} style={StyleSheet.absoluteFill} start={{ x: 0.2, y: 0.1 }} end={{ x: 0.9, y: 0.95 }} />
+              <View key={i} style={[styles.introBubble, { left: ART.left[i] * k, top: ART.top[i] * k }]}>
+                <BubbleArt colors={i === 1 ? GOLD : PALETTE[i]} size={ART.size[i] * k} />
               </View>
             ))}
           </Animated.View>
@@ -246,6 +246,12 @@ function ModeCard({ title, line, icon, record, onPress }: { title: string; line:
   );
 }
 
+/** The 3D bubble in one of the palette's colours; the golden one is the last picture. */
+function BubbleArt({ colors, size }: { colors: [string, string]; size: number }) {
+  const i = PALETTE.indexOf(colors);
+  return <Image source={BUBBLE_ART[i < 0 ? PALETTE.length : i]} style={{ width: size, height: size }} fadeDuration={0} accessible={false} />;
+}
+
 function BubbleView({ bubble, travel, onPop, onGone }: { bubble: Bubble; travel: number; onPop: () => void; onGone: () => void }) {
   const t = useTheme();
   const y = useSharedValue(0);
@@ -288,9 +294,8 @@ function BubbleView({ bubble, travel, onPop, onGone }: { bubble: Bubble; travel:
           onPop();
         }}
         style={styles.hit}>
-        <Animated.View pointerEvents="none" style={[styles.bubble, { borderRadius: bubble.size / 2 }, body]}>
-          <LinearGradient colors={bubble.colors} start={{ x: 0.2, y: 0.1 }} end={{ x: 0.9, y: 0.95 }} style={[StyleSheet.absoluteFill, { borderRadius: bubble.size / 2 }]} />
-          <View style={[styles.shine, { width: bubble.size * 0.3, height: bubble.size * 0.18, borderRadius: bubble.size }]} />
+        <Animated.View pointerEvents="none" style={[styles.bubble, body]}>
+          <BubbleArt colors={bubble.colors} size={bubble.size} />
           {bubble.golden && (
             <View style={styles.center}>
               <Icon name="star" color="#fff" fill="#fff" size={bubble.size * 0.36} />
@@ -312,13 +317,12 @@ const styles = StyleSheet.create({
   centerFill: { flex: 1, justifyContent: 'center' },
   intro: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
   introArt: { marginBottom: 10 },
-  introBubble: { position: 'absolute', borderRadius: 999, overflow: 'hidden', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)' },
+  introBubble: { position: 'absolute' },
   modeRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   field: { flex: 1, overflow: 'hidden', borderRadius: Radius.lg },
   bubbleWrap: { position: 'absolute', top: '100%' },
   hit: { flex: 1 },
-  bubble: { flex: 1, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.85)', overflow: 'hidden' },
-  shine: { position: 'absolute', top: '17%', left: '20%', backgroundColor: 'rgba(255,255,255,0.85)', transform: [{ rotate: '-30deg' }] },
+  bubble: { flex: 1 },
   center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   fxOrigin: { position: 'absolute', width: 0, height: 0 },
 });
