@@ -5,6 +5,7 @@ import android.util.Log
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
 import com.facebook.react.interfaces.fabric.ReactSurface
+import java.lang.ref.WeakReference
 
 /**
  * Daybloom's clock as the phone's screen saver. It draws the "DaybloomStandby" component
@@ -17,6 +18,7 @@ class StandbyDreamService : DreamService() {
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    current = WeakReference(this)
     isInteractive = false
     isFullscreen = true
     isScreenBright = true
@@ -46,10 +48,21 @@ class StandbyDreamService : DreamService() {
     super.onDreamingStopped()
   }
 
+  fun dim(on: Boolean) {
+    isScreenBright = !on
+    dim(window, on)
+  }
+
   override fun onDetachedFromWindow() {
+    if (current?.get() === this) current = null
     surface?.stop()
     surface = null
     host = null
     super.onDetachedFromWindow()
+  }
+
+  companion object {
+    /** The one on the screen, for the module's dim(). */
+    @Volatile var current: WeakReference<StandbyDreamService>? = null
   }
 }

@@ -1,7 +1,7 @@
-/** Sets up the desk clock: its faces, panels, cities, countdown dates, your card and the screen saver. */
+/** Sets up the desk clock: its faces, panels, cities, countdown dates, photos, your card and the screen saver. */
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { MonthCalendar } from '@/components/calendar';
 import { CodeCard } from '@/components/desk/card-face';
@@ -15,6 +15,7 @@ import { daysBetween, fromKey } from '@/lib/dates';
 import { cardCodes, cleanCard, cleanUrl, DeskCard, EXAMPLE_CARD, hasCard, hostOf, MAX_LINKS } from '@/lib/desk-card';
 import { longDate } from '@/lib/desk-clock';
 import { MAX_DATES } from '@/lib/desk-dates';
+import { addPhotos, MAX_PHOTOS, removePhoto, useDeskPhotos } from '@/lib/desk-photos';
 import { FACE_INFO, moveFace, orderedFaces } from '@/lib/desk-setup';
 import { CITIES, City, cityOf, guessCity, MAX_CITIES } from '@/lib/earth';
 import { openScreenSaverSettings, screenSaverSupported } from '@/lib/standby';
@@ -34,6 +35,7 @@ export default function DeskSetup() {
       <Panels />
       <Cities />
       <Dates />
+      <Photos />
       <MyCard />
       <Saver />
       <Button title="Open the desk clock" icon="stand" onPress={() => router.push('/desk-clock')} />
@@ -210,6 +212,31 @@ function Dates() {
   );
 }
 
+function Photos() {
+  const photos = useDeskPhotos();
+  const [failed, setFailed] = useState(false);
+  return (
+    <Card>
+      <Text variant="heading">Photos</Text>
+      <Text variant="small">{`They fill the screen behind the time, a new one every ten minutes. Copied into Daybloom on this phone, and never into a backup or the screen saver. ${photos.length ? 'Tap one to remove it.' : ''}`}</Text>
+      {photos.length > 0 && (
+        <View style={styles.wrap}>
+          {photos.map((uri, i) => (
+            <Pressable key={uri} onPress={() => (tap(), removePhoto(uri))} accessibilityRole="button" accessibilityLabel={`Remove photo ${i + 1}`}>
+              <Image source={{ uri }} style={styles.photo} />
+              <View style={styles.cross}>
+                <Icon name="close" color="#FFFFFF" size={13} />
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {failed && <Text variant="small">The pictures could not be copied. Is the phone full?</Text>}
+      {photos.length < MAX_PHOTOS && <Button title={photos.length ? 'Add photos' : 'Choose photos'} kind="secondary" icon="image" onPress={() => void addPhotos().then(() => setFailed(false), () => setFailed(true))} />}
+    </Card>
+  );
+}
+
 const FIELDS = [
   { key: 'name', label: 'Name', hint: 'Your name' },
   { key: 'role', label: 'What you do', hint: 'Researcher and trainer' },
@@ -340,5 +367,7 @@ const styles = StyleSheet.create({
   arrows: { width: 32, alignItems: 'center' },
   arrow: { width: 32, height: 28, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-90deg' }] },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  photo: { width: 76, height: 76, borderRadius: 14 },
+  cross: { position: 'absolute', right: 5, top: 5, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 16 },
 });

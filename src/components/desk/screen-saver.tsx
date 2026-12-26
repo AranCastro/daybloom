@@ -6,7 +6,7 @@
 import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces';
 import { Manrope_400Regular, Manrope_700Bold } from '@expo-google-fonts/manrope';
 import { useFonts } from 'expo-font';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { BloomFace } from '@/components/desk/bloom-face';
@@ -14,9 +14,10 @@ import { EarthFace } from '@/components/desk/earth-face';
 import { FINISH, INK, NIGHT_INK } from '@/components/desk/face';
 import { PairFace } from '@/components/desk/pair-face';
 import { NumeralsFace } from '@/components/desk/numerals-face';
+import { useNightLook } from '@/hooks/use-night-look';
 import { useNow } from '@/hooks/use-now';
-import { driftAt, isNight } from '@/lib/desk-clock';
-import { alarmText, nextAlarm } from '@/lib/standby';
+import { driftAt } from '@/lib/desk-clock';
+import { alarmText, dimScreen, nextAlarm } from '@/lib/standby';
 import { useAppState } from '@/lib/store';
 
 export function ScreenSaver() {
@@ -24,7 +25,8 @@ export function ScreenSaver() {
   const [fonts, failed] = useFonts({ Fraunces_600SemiBold, Manrope_400Regular, Manrope_700Bold });
   const prefs = useAppState((s) => s.settings);
   const now = useNow('minute');
-  const night = prefs.deskNight && isNight(now);
+  const { night } = useNightLook(now, prefs.deskNight);
+  useEffect(() => dimScreen(night, true), [night]);
   const ink = night ? NIGHT_INK : INK;
   const color = night ? ink.text : FINISH[prefs.deskFinish].color;
   const drift = driftAt(now);

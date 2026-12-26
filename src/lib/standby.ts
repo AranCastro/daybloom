@@ -1,13 +1,19 @@
 /**
  * The phone's own part of the desk clock (Android only, modules/daybloom-standby): the time of the
- * next alarm, and the page where Daybloom is chosen as the screen saver.
+ * next alarm, how dark the room is, the brightness of the screen, and the page where Daybloom is
+ * chosen as the screen saver.
  */
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
 import { hourText } from '@/lib/earth';
 
-type StandbyModule = { nextAlarm(): number | null; openScreenSaverSettings(): boolean };
+type StandbyModule = {
+  nextAlarm(): number | null;
+  openScreenSaverSettings(): boolean;
+  dim(on: boolean, saver: boolean): void;
+  addListener(event: 'onRoomLight', fn: (e: { dark: boolean }) => void): { remove(): void };
+};
 const native = Platform.OS === 'android' ? requireOptionalNativeModule<StandbyModule>('DaybloomStandby') : null;
 
 export const screenSaverSupported = !!native;
@@ -18,6 +24,25 @@ export function nextAlarm(): number | null {
     return native?.nextAlarm() ?? null;
   } catch {
     return null;
+  }
+}
+
+/** Calls back when the room turns dark or light again. Silent on phones without a light sensor. */
+export function watchRoomLight(fn: (dark: boolean) => void): () => void {
+  try {
+    const sub = native?.addListener('onRoomLight', (e) => fn(e.dark));
+    return () => sub?.remove();
+  } catch {
+    return () => {};
+  }
+}
+
+/** Turns the screen down for the night, or gives it back to the phone's own setting. */
+export function dimScreen(on: boolean, saver = false) {
+  try {
+    native?.dim(on, saver);
+  } catch {
+    // The clock works the same without it.
   }
 }
 

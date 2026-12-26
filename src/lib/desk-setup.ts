@@ -11,6 +11,7 @@ export const FACE_INFO: Record<DeskFace, { name: string; detail: string }> = {
   day: { name: 'Today', detail: 'Tick off tasks from your desk' },
   dates: { name: 'Countdown', detail: 'Days left to what is coming' },
   garden: { name: 'Garden', detail: 'Your flowers under the sky of the hour' },
+  photos: { name: 'Photos', detail: 'Your own pictures, a new one every ten minutes' },
   card: { name: 'My card', detail: 'Your name and a QR code to scan' },
 };
 

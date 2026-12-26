@@ -1,5 +1,5 @@
 /**
- * Desk clock: Daybloom on its stand or charger, turned on its side. Ten faces to swipe through,
+ * Desk clock: Daybloom on its stand or charger, turned on its side. Eleven faces to swipe through,
  * chosen and ordered in desk-setup.tsx, with a dim red look at night.
  */
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -21,21 +21,25 @@ import { FocusFace, Reward } from '@/components/desk/focus-face';
 import { GardenFace } from '@/components/desk/garden-face';
 import { NumeralsFace } from '@/components/desk/numerals-face';
 import { PairFace } from '@/components/desk/pair-face';
+import { PhotosFace } from '@/components/desk/photos-face';
+import { SleepBar } from '@/components/desk/sleep-bar';
 import { TalkFace, TalkRoom, useTalkSignals } from '@/components/desk/talk-face';
 import { haptic } from '@/components/fx';
 import { Icon } from '@/components/icons';
 import { tap } from '@/components/ui';
 import { useAppActive } from '@/hooks/use-app-active';
 import { useBattery } from '@/hooks/use-battery';
+import { useNightLook } from '@/hooks/use-night-look';
 import { useNow } from '@/hooks/use-now';
 import { LARGE_SCREEN_DP } from '@/hooks/use-phone-portrait';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { lockNow, useLock } from '@/lib/app-lock';
 import { dayKey } from '@/lib/dates';
-import { BATTERY_AWAKE_MS, driftAt, isNight, nextLine } from '@/lib/desk-clock';
+import { BATTERY_AWAKE_MS, driftAt, nextLine } from '@/lib/desk-clock';
 import { FACE_INFO, faceForHour, shownFaces } from '@/lib/desk-setup';
 import { completeIfOver, completeFocus, fmtClock, remaining } from '@/lib/focus';
-import { alarmText, nextAlarm } from '@/lib/standby';
+import { useSleepSound } from '@/lib/focus-sound';
+import { alarmText, dimScreen, nextAlarm } from '@/lib/standby';
 import { DESK_FINISHES, DeskFace, DeskFinish, getState, setSettings, useAppState } from '@/lib/store';
 import { useTalk } from '@/lib/talk';
 import { refreshWeather } from '@/lib/weather';
@@ -73,8 +77,7 @@ export default function DeskClock() {
   const index = Math.max(0, faces.indexOf(face));
   const pager = useRef<ScrollView>(null);
   const scroll = useSharedValue(index * w);
-  const [nightChoice, setNightChoice] = useState<boolean | null>(null);
-  const night = nightChoice ?? (prefs.deskNight && isNight(now));
+  const { night, choose: chooseNight } = useNightLook(now, prefs.deskNight, on);
   const ink = night ? NIGHT_INK : INK;
   const finish = night ? 'ember' : prefs.deskFinish;
 
@@ -221,9 +224,22 @@ export default function DeskClock() {
     return () => clearTimeout(id);
   }, [controls, index, w]);
 
+  const shown = controls || reader;
+  /* The screen itself goes down with the night look, and comes up while the controls are in use. */
+  const dim = on && night && !shown;
+  useEffect(() => {
+    if (!dim) return;
+    dimScreen(true);
+    return () => dimScreen(false);
+  }, [dim]);
+
+  /* Sleep sounds take the place of the face names. A focus session has its own sound. */
+  const sleeping = useSleepSound();
+  const [sounds, setSounds] = useState(false);
+  const soundBar = sounds && !running;
+
   // With the controls up, the face steps back to make room for them.
   const back = useSharedValue(1);
-  const shown = controls || reader;
   useEffect(() => {
     back.set(reduceMotion ? Number(shown) : withTiming(Number(shown), { duration: 280 }));
   }, [shown, reduceMotion, back]);
@@ -239,7 +255,7 @@ export default function DeskClock() {
   const common = { w: inner, h, now, night, finish, h24: prefs.clock24, ink, line } as const;
 
   const wide = w > h;
-  const tinted = !night && face !== 'garden' && face !== 'card' && face !== 'focus';
+  const tinted = !night && face !== 'garden' && face !== 'photos' && face !== 'card' && face !== 'focus';
   const color = night ? ink.text : FINISH[prefs.deskFinish].color;
   const toggle = () => {
     touch();
@@ -262,10 +278,11 @@ export default function DeskClock() {
         onScrollBeginDrag={touch}>
         {faces.map((f, i) => (
           <View key={f} style={{ width: w, height: h, overflow: 'hidden' }} accessibilityElementsHidden={i !== index} importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}>
-            {f === 'garden' && Math.abs(i - index) <= 1 && <GardenFace {...common} w={w} scroll={scroll} at={i} />}
-            {f === 'talk' && i === index && <TalkRoom night={night} on={on} />}
             <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={toggle} />
-            {f !== 'garden' && Math.abs(i - index) <= 1 && (
+            {f === 'garden' && Math.abs(i - index) <= 1 && <GardenFace {...common} w={w} scroll={scroll} at={i} />}
+            {f === 'photos' && Math.abs(i - index) <= 1 && <PhotosFace {...common} w={w} drift={drift} inset={{ left: pad.left, bottom: Math.max(insets.bottom, 12) + (shown ? BAR : 0) }} />}
+            {f === 'talk' && i === index && <TalkRoom night={night} on={on} />}
+            {f !== 'garden' && f !== 'photos' && Math.abs(i - index) <= 1 && (
               <Animated.View style={[StyleSheet.absoluteFill, { left: pad.left + drift.x, right: pad.right - drift.x, top: drift.y, bottom: -drift.y }, stepBack]} pointerEvents="box-none">
                 {f === 'bloom' && <BloomFace {...common} />}
                 {f === 'numerals' && <NumeralsFace {...common} />}
@@ -292,17 +309,18 @@ export default function DeskClock() {
             {wide && tinted && <Swatches value={prefs.deskFinish} ink={ink} onPick={pick} />}
             <View style={styles.group}>
               <Round icon="settings" label="Set up the desk clock" ink={ink} onPress={setup} />
-              <Round icon="moon" label="Night look" on={night} ink={ink} onPress={() => (touch(), setNightChoice(!night))} />
+              {!running && <Round icon="noise" label="Sleep sounds" on={soundBar || !!sleeping} ink={ink} onPress={() => (touch(), setSounds(!soundBar))} />}
+              <Round icon="moon" label="Night look" on={night} ink={ink} onPress={() => (touch(), chooseNight(!night))} />
               <Round icon="close" label="Close the desk clock" ink={ink} onPress={() => (router.canGoBack() ? router.back() : router.replace('/today'))} />
             </View>
           </View>
           <View style={[styles.bottom, { bottom: Math.max(insets.bottom, 12), left: pad.left, right: pad.right }]} pointerEvents="box-none">
             {!wide && tinted && <Swatches value={prefs.deskFinish} ink={ink} onPick={pick} />}
-            <ScrollView ref={tabs} horizontal showsHorizontalScrollIndicator={false} onScrollBeginDrag={touch} style={styles.tabBar} contentContainerStyle={styles.tabs}>
+            {soundBar ? <SleepBar ink={ink} now={now} onTouch={touch} /> : <ScrollView ref={tabs} horizontal showsHorizontalScrollIndicator={false} onScrollBeginDrag={touch} style={styles.tabBar} contentContainerStyle={styles.tabs}>
               {faces.map((f, i) => (
                 <DeskButton key={f} ink={ink} title={FACE_INFO[f].name} selected={i === index} onPress={() => (touch(), go(f))} />
               ))}
-            </ScrollView>
+            </ScrollView>}
           </View>
         </Animated.View>
       )}
@@ -328,7 +346,7 @@ function Swatches({ value, ink, onPick }: { value: DeskFinish; ink: Ink; onPick:
   );
 }
 
-function Round({ icon, label, on, ink, onPress }: { icon: 'moon' | 'close' | 'settings'; label: string; on?: boolean; ink: Ink; onPress: () => void }) {
+function Round({ icon, label, on, ink, onPress }: { icon: 'moon' | 'close' | 'settings' | 'noise'; label: string; on?: boolean; ink: Ink; onPress: () => void }) {
   return (
     <Pressable
       onPress={() => (tap(), onPress())}

@@ -35,7 +35,7 @@ weather following the phone, and Thottam now says Poo Kolam.
   flowers stay even if the task is unticked later; the full effort reward still comes when the task is finished. On a
   low- or medium-energy day, a big task with open steps stays in the matrix, because only its next step is asked.
 - **4.4: a desk clock for work, a day that blooms, and a simpler app.**
-  - *Desk clock* (`src/app/desk-clock.tsx`, set up in `src/app/desk-setup.tsx`): ten faces that can be ordered or left
+  - *Desk clock* (`src/app/desk-clock.tsx`, set up in `src/app/desk-setup.tsx`): eleven faces that can be ordered or left
     out. New ones: **Dual screen** (two halves, each swiped up or down through dial, digits, month, sun and moon,
     weather, tasks and streak), **Earth** (the globe with day and night as they are now, sunrise and sunset, up to four
     world clocks), **Talk timer** (talk, class break or stopwatch; the whole screen changes colour near the end),

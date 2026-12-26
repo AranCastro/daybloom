@@ -2,8 +2,10 @@
  * Plays the chosen focus sound on a loop. One player for the whole app: it follows the focus
  * timer (startFocusSoundSync, started in the root layout) and plays short previews in the Focus tab.
  * On Android it keeps playing with the screen off, with a media notification to stop it.
+ * The desk clock plays the same sounds to fall asleep to, for a set time (playForSleep).
  */
 import { AudioPlayer, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import { SoundId, soundOf } from '@/lib/sounds';
@@ -30,7 +32,26 @@ let playing: SoundId | null = null;
  */
 let sessionEnd: number | null = null;
 
+/** The sound playing on the desk clock, when it ends and how loud it is; it fades over the last minute. */
+export type SleepSound = { id: SoundId; until: number; volume: number };
+let sleep: SleepSound | null = null;
+const sleepers = new Set<() => void>();
+function setSleep(next: SleepSound | null) {
+  if (next === sleep) return;
+  sleep = next;
+  sleepers.forEach((l) => l());
+}
+/** Forgets the sleep sound and its end, but not the end of a focus session that has just taken over. */
+function endSleep() {
+  if (sleep && sessionEnd === sleep.until) sessionEnd = null;
+  setSleep(null);
+}
+const FADE_MS = 60_000;
+/** Volume for the time left: full until the last minute, then down to nothing. */
+export const sleepVolume = (x: SleepSound, now: number) => x.volume * Math.max(0, Math.min(1, (x.until - now) / FADE_MS));
+
 function onStatus() {
+  if (sleep && player) player.volume = sleepVolume(sleep, Date.now());
   if (sessionEnd !== null && Date.now() >= sessionEnd) {
     sessionEnd = null;
     stopSound();
@@ -49,6 +70,30 @@ async function ensureMode() {
 
 /** Starts (or switches to) a sound on a loop. `session` shows the media notification for background play. */
 export async function playSound(id: SoundId, volume: number, session = true) {
+  endSleep();
+  await play(id, volume, session ? 'focus' : null);
+}
+
+/** Plays a sound for `minutes`, then fades it out, with the screen on or off. Not while a focus sound plays. */
+export async function playForSleep(id: SoundId, volume: number, minutes: number) {
+  const until = Date.now() + minutes * 60_000;
+  sessionEnd = until;
+  setSleep({ id, until, volume });
+  await play(id, volume, 'sleep');
+}
+
+export function useSleepSound(): SleepSound | null {
+  return useSyncExternalStore(
+    (cb) => {
+      sleepers.add(cb);
+      return () => sleepers.delete(cb);
+    },
+    () => sleep,
+    () => sleep,
+  );
+}
+
+async function play(id: SoundId, volume: number, label: 'focus' | 'sleep' | null) {
   clearTimeout(previewTimer);
   previewTimer = undefined;
   await ensureMode();
@@ -60,9 +105,9 @@ export async function playSound(id: SoundId, volume: number, session = true) {
   player.volume = volume;
   player.play();
   playing = id;
-  if (session && Platform.OS !== 'web') {
+  if (label && Platform.OS !== 'web') {
     try {
-      player.setActiveForLockScreen(true, { title: soundOf(id)?.label ?? 'Focus sound', artist: 'Daybloom · focus' });
+      player.setActiveForLockScreen(true, { title: soundOf(id)?.label ?? 'Focus sound', artist: `Daybloom · ${label}` });
     } catch {
       // Lock screen controls are optional.
     }
@@ -78,6 +123,7 @@ export async function previewSound(id: SoundId, volume: number, seconds = 8) {
 export function stopSound() {
   clearTimeout(previewTimer);
   previewTimer = undefined;
+  endSleep();
   if (!player) return;
   player.pause();
   if (Platform.OS !== 'web') {

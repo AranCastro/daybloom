@@ -178,14 +178,14 @@ export default function Settings() {
         <Row
           icon="stand"
           title="Desk clock"
-          detail="Stand your phone on its side: ten faces, from the Earth by day and night to a talk timer and your card"
+          detail="Stand your phone on its side: eleven faces, from the Earth by day and night to a talk timer and your card"
           onPress={() => router.push('/desk-clock')}
           right={<Icon name="arrow" color={t.textMuted} size={18} />}
         />
         <Row
           icon="settings"
           title="Set it up"
-          detail="Faces and their order, cities, countdowns, your card and the screen saver"
+          detail="Faces and their order, cities, countdowns, photos, your card and the screen saver"
           onPress={() => router.push('/desk-setup')}
           right={<Icon name="arrow" color={t.textMuted} size={18} />}
         />
@@ -197,7 +197,7 @@ export default function Settings() {
           onChange={(deskOnCharge) => setSettings({ deskOnCharge })}
         />
         <Divider />
-        <SettingSwitch title="Red at night" detail="A dim red clock from 10 PM to 6 AM" value={prefs.deskNight} onChange={(deskNight) => setSettings({ deskNight })} />
+        <SettingSwitch title="Red at night" detail="The clock turns dim and red from 10 PM to 6 AM, and whenever the room is dark" value={prefs.deskNight} onChange={(deskNight) => setSettings({ deskNight })} />
         <Divider />
         <SettingSwitch title="24-hour time" detail="On the desk clock" value={prefs.clock24} onChange={(clock24) => setSettings({ clock24 })} />
       </Card>

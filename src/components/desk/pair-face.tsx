@@ -256,7 +256,7 @@ function MoonDisc({ size, phase, dim }: { size: number; phase: number; dim: bool
 }
 
 const SKY_WORD: Record<Sky, string> = { clear: 'Clear', cloudy: 'Cloudy', fog: 'Fog', drizzle: 'Drizzle', rain: 'Rain', storm: 'Thunder' };
-function WeatherPanel({ s, ink, night }: Half) {
+function WeatherPanel({ s, ink, night, color }: Half) {
   const on = useAppState((x) => x.settings.liveWeather);
   const weather = useWeather(on);
   if (!weather) {
@@ -275,14 +275,19 @@ function WeatherPanel({ s, ink, night }: Half) {
   const clear = weather.sky === 'clear';
   const art = clear ? (weather.isDay ? SKY_ART.sun : SKY_ART.moon) : weather.sky === 'cloudy' || weather.sky === 'fog' ? SKY_ART.cloud : SKY_ART.cloudDark;
   return (
-    <View style={styles.centre} accessible accessibilityLabel={`${weather.temp} degrees, ${SKY_WORD[weather.sky]}`}>
+    <View style={styles.centre} accessible accessibilityLabel={`${weather.temp} degrees, ${SKY_WORD[weather.sky]}${weather.rain === undefined ? '' : `, ${weather.rain}% chance of rain today`}`}>
       <Image source={art} style={{ width: s * (clear ? 0.42 : 0.6), height: s * (clear ? 0.42 : 0.375), opacity: night ? 0.4 : 1 }} fadeDuration={0} accessible={false} />
       <Line size={s * 0.3} display style={{ color: ink.text, marginLeft: s * 0.07 }}>
         {`${weather.temp}°`}
       </Line>
       <Line size={Math.max(16, s * 0.07)} style={{ color: ink.soft }}>
-        {SKY_WORD[weather.sky]}
+        {weather.high !== undefined && weather.low !== undefined ? `${SKY_WORD[weather.sky]}, ${weather.high}° to ${weather.low}°` : SKY_WORD[weather.sky]}
       </Line>
+      {weather.rain !== undefined && (
+        <Line size={Math.max(14, s * 0.056)} strong style={{ color: weather.rain >= 40 ? color : ink.soft }}>
+          {weather.rain >= 40 ? `Take an umbrella: ${weather.rain}% chance of rain` : `${weather.rain}% chance of rain today`}
+        </Line>
+      )}
     </View>
   );
 }
