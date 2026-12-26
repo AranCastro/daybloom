@@ -9,6 +9,7 @@ import Animated, { FadeIn, FadeInDown, FadeInUp, FadeOut } from 'react-native-re
 
 import { Icon, IconName } from '@/components/icons';
 import { MoodOrb } from '@/components/mood-orb';
+import { restoreFromFile } from '@/components/backup';
 import { Text } from '@/components/text';
 import { Button, Choice, Input, Screen, tap } from '@/components/ui';
 import { Radius } from '@/constants/theme';
@@ -16,7 +17,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { prettyTime } from '@/lib/dates';
 import { MOODS } from '@/lib/moods';
 import { scheduleDailyReminder } from '@/lib/reminders';
-import { addPerson, getState, setBuddy, update } from '@/lib/store';
+import { addPerson, editPerson, getState, setBuddy, update } from '@/lib/store';
 import { canPickContacts, pickContact } from '@/lib/pick-contact';
 
 const STEPS = 5;
@@ -27,6 +28,8 @@ export default function Onboarding() {
   const [name, setName] = useState(getState().name);
   const [buddyName, setBuddyName] = useState('');
   const [buddyPhone, setBuddyPhone] = useState('');
+  /** The person already added, after going back a step. */
+  const [buddyId, setBuddyId] = useState<string | null>(null);
   const [hour, setHour] = useState(21);
 
   const next = () => setStep((s) => Math.min(s + 1, STEPS - 1));
@@ -36,8 +39,12 @@ export default function Onboarding() {
   function saveBuddy(nameIn: string, phone?: string) {
     const n = nameIn.trim();
     if (!n) return;
-    const p = addPerson(n, 1, phone);
-    setBuddy(p.id);
+    if (buddyId) editPerson(buddyId, { name: n, phone });
+    else {
+      const p = addPerson(n, 1, phone);
+      setBuddyId(p.id);
+      setBuddy(p.id);
+    }
     next();
   }
 
@@ -46,11 +53,17 @@ export default function Onboarding() {
     if (c?.name) saveBuddy(c.name, c.phone);
   }
 
-  async function finish() {
+  async function finish(remind = true) {
     // The reminder only counts as on if notifications were actually allowed.
-    const ok = Platform.OS === 'web' ? false : await scheduleDailyReminder(hour, 0);
+    const ok = remind && Platform.OS !== 'web' && (await scheduleDailyReminder(hour, 0));
     update({ onboarded: true, reminder: { enabled: ok, hour, minute: 0 } });
     router.replace('/today');
+  }
+
+  /** A new phone: the backup file brings everything back, so there is nothing to set up. */
+  async function fromBackup() {
+    tap();
+    if ((await restoreFromFile(false)) && getState().onboarded) router.replace('/today');
   }
 
   return (
@@ -76,7 +89,7 @@ export default function Onboarding() {
         </View>
 
         <Animated.View key={step} entering={FadeIn.duration(380)} exiting={FadeOut.duration(150)} style={styles.body}>
-          {step === 0 && <Welcome onNext={next} />}
+          {step === 0 && <Welcome onNext={next} onRestore={() => void fromBackup()} />}
 
           {step === 1 && (
             <>
@@ -86,7 +99,7 @@ export default function Onboarding() {
               </View>
               <View style={{ gap: 18, marginTop: 8 }}>
                 <HowRow n="1" icon="sun" title="Tap once a day" text="Choose how today feels. No writing, no journaling." />
-                <HowRow n="2" icon="leaf" title="Everything grows your garden" text="Check-ins, tasks, focus sessions, games and reaching out each grow a flower." />
+                <HowRow n="2" icon="leaf" title="Everything grows your garden" text="Check-ins, tasks, focus sessions, small breaks and reaching out each grow a flower." />
                 <HowRow n="3" icon="people" title="One buddy for hard days" text="After a few low days in a row, one tap asks them to call you. No app or setup for them." />
                 <HowRow n="4" icon="lock" title="Nothing is sent without you" text="You press Send, and the message never mentions your mood. Your answers stay on this phone." />
               </View>
@@ -132,7 +145,7 @@ export default function Onboarding() {
               <Input value={buddyPhone} onChangeText={setBuddyPhone} placeholder="Their phone number" keyboardType="phone-pad" />
               <View style={{ flex: 1 }} />
               <Button title="Continue" disabled={!buddyName.trim()} onPress={() => saveBuddy(buddyName, buddyPhone)} />
-              <Pressable onPress={next} style={styles.skip}>
+              <Pressable onPress={next} accessibilityRole="button" style={styles.skip}>
                 <Text variant="small" color="textMuted">
                   I will choose later
                 </Text>
@@ -163,7 +176,12 @@ export default function Onboarding() {
                 Every day at {prettyTime(hour, 0)}
               </Text>
               <View style={{ flex: 1 }} />
-              <Button title="Start" onPress={finish} />
+              <Button title="Start" onPress={() => finish()} />
+              <Pressable onPress={() => finish(false)} accessibilityRole="button" style={styles.skip}>
+                <Text variant="small" color="textMuted">
+                  No reminder, thanks
+                </Text>
+              </Pressable>
             </>
           )}
         </Animated.View>
@@ -178,7 +196,7 @@ const WELCOME: { icon: IconName; title: string; text: string }[] = [
   { icon: 'leaf', title: 'Grow a garden', text: 'Every small step plants a flower' },
 ];
 
-function Welcome({ onNext }: { onNext: () => void }) {
+function Welcome({ onNext, onRestore }: { onNext: () => void; onRestore: () => void }) {
   const t = useTheme();
   return (
     <>
@@ -214,6 +232,11 @@ function Welcome({ onNext }: { onNext: () => void }) {
       <View style={{ flex: 1 }} />
       <Animated.View entering={FadeInDown.delay(800)}>
         <Button title="Begin" icon="arrow" onPress={onNext} />
+        <Pressable onPress={onRestore} accessibilityRole="button" style={styles.skip}>
+          <Text variant="small" color="textMuted">
+            I have a backup
+          </Text>
+        </Pressable>
       </Animated.View>
     </>
   );
@@ -244,5 +267,5 @@ const styles = StyleSheet.create({
   orbs: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 24, marginBottom: 36 },
   how: { flexDirection: 'row', gap: 14, alignItems: 'center' },
   howIcon: { width: 48, height: 48, borderRadius: Radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  skip: { alignSelf: 'center', padding: 8 },
+  skip: { alignSelf: 'center', padding: 12 },
 });

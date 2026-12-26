@@ -44,10 +44,6 @@ export function prettyTime(hour: number, minute: number): string {
   return `${h12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
 }
 
-export function greeting(d: Date = new Date()): string {
-  return greetingFor(d.getHours());
-}
-
 export function greetingFor(h: number): string {
   if (h < 5) return 'Still up';
   if (h < 12) return 'Good morning';

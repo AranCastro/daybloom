@@ -3,7 +3,7 @@
  * with the time it was written. On Today and on any past day in the calendar. Kept on the phone
  * (and in backups) like everything else.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated';
 
@@ -34,6 +34,18 @@ export function DayNotesCard({ day, title = 'Notes for today', compact = false }
     addDayNote(day, draft);
     setDraft('');
   };
+
+  // Words typed but not added are kept when another day or screen is opened.
+  const pending = useRef('');
+  useEffect(() => {
+    pending.current = draft;
+  }, [draft]);
+  useEffect(
+    () => () => {
+      if (pending.current.trim()) addDayNote(day, pending.current);
+    },
+    [day],
+  );
 
   const body = (
     <View style={{ gap: 10 }}>

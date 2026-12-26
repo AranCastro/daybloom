@@ -13,7 +13,7 @@ export type Sky = 'clear' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'storm';
 export type Phase = 'dawn' | 'day' | 'dusk' | 'night';
 export type Season = 'summer' | 'monsoon' | 'autumn' | 'winter';
 /** `lat`/`lon` are the rounded grid cell the reading is for, so moving to another town fetches again. */
-export type Weather = { sky: Sky; temp: number; isDay: boolean; at: number; lat?: number; lon?: number };
+export type Weather = { sky: Sky; temp: number; isDay: boolean; at: number; lat?: number; lon?: number; /** For the whole of today: highest and lowest temperature, and the chance of rain in %. */ high?: number; low?: number; rain?: number };
 
 const KEY = 'daybloom.weather.v1';
 const FRESH_MS = 30 * 60_000;
@@ -104,10 +104,10 @@ export function refreshWeather(ask = false): Promise<void> {
       const lat = Math.round(here.lat * 10) / 10;
       const lon = Math.round(here.lon * 10) / 10;
       if (fresh && current?.lat === lat && current?.lon === lon) return;
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&timezone=auto`;
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto`;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 10_000);
-      type Reply = { current?: { temperature_2m?: number; weather_code?: number; is_day?: number } };
+      type Reply = { current?: { temperature_2m?: number; weather_code?: number; is_day?: number }; daily?: Record<'temperature_2m_max' | 'temperature_2m_min' | 'precipitation_probability_max', (number | null)[] | undefined> };
       let data: Reply;
       try {
         // The time limit covers reading the body too, which can stall on a poor connection.
@@ -119,7 +119,11 @@ export function refreshWeather(ask = false): Promise<void> {
       }
       const c = data.current;
       if (!c || typeof c.weather_code !== 'number') return;
-      current = { sky: skyOf(c.weather_code), temp: Math.round(c.temperature_2m ?? 0), isDay: c.is_day === 1, at: Date.now(), lat, lon };
+      const today = (k: keyof NonNullable<Reply['daily']>) => {
+        const v = data.daily?.[k]?.[0];
+        return typeof v === 'number' ? Math.round(v) : undefined;
+      };
+      current = { sky: skyOf(c.weather_code), temp: Math.round(c.temperature_2m ?? 0), isDay: c.is_day === 1, at: Date.now(), lat, lon, high: today('temperature_2m_max'), low: today('temperature_2m_min'), rain: today('precipitation_probability_max') };
       writeItem(KEY, JSON.stringify(current));
       listeners.forEach((l) => l());
     } catch {
@@ -141,10 +145,4 @@ export async function enableLiveWeather(setOn: (on: boolean) => void): Promise<b
   setOn(true);
   await refreshWeather(false);
   return true;
-}
-
-/** How long ago the reading was taken, for the garden's label. */
-export function ageLabel(at: number, now: number): string {
-  const min = Math.max(0, Math.round((now - at) / 60_000));
-  return min < 2 ? 'just now' : min < 60 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
 }

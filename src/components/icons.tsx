@@ -23,7 +23,6 @@ export type IconName =
   | 'trash'
   | 'flag'
   | 'chat'
-  | 'play'
   | 'start'
   | 'close'
   | 'refresh'
@@ -42,7 +41,6 @@ export type IconName =
   | 'mute'
   | 'fingerprint'
   | 'tag'
-  | 'info'
   | 'tanpura'
   | 'sunrise'
   | 'dusk'
@@ -144,14 +142,6 @@ export function Icon({ name, size = 22, color, strokeWidth = 1.8, fill = 'none' 
         <Path d="M4.5 7h15M9.5 7V5a1 1 0 011-1h3a1 1 0 011 1v2M6.5 7l.9 11.2A2 2 0 009.4 20h5.2a2 2 0 002-1.8L17.5 7M10 11v5M14 11v5" {...p} />
       )}
       {name === 'start' && <Path d="M8 5.6v12.8a.8.8 0 001.2.7l10-6.4a.8.8 0 000-1.4l-10-6.4A.8.8 0 008 5.6z" {...p} />}
-      {name === 'play' && (
-        <>
-          <Path d="M7.5 7.5h9a4.5 4.5 0 014.4 5.5l-.8 3.6a2.3 2.3 0 01-4 .9L14.3 15.5H9.7l-1.8 2a2.3 2.3 0 01-4-.9L3.1 13a4.5 4.5 0 014.4-5.5z" {...p} />
-          <Path d="M8 10.2v3M6.5 11.7h3" {...p} />
-          <Circle cx={15.8} cy={10.9} r={0.5} {...p} />
-          <Circle cx={17.4} cy={12.6} r={0.5} {...p} />
-        </>
-      )}
       {name === 'star' && (
         <Path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6l-5.1 2.7 1-5.7-4.1-4 5.7-.8L12 3.6z" {...p} />
       )}
@@ -218,12 +208,6 @@ export function Icon({ name, size = 22, color, strokeWidth = 1.8, fill = 'none' 
         <>
           <Path d="M3.5 12.2V4.5a1 1 0 011-1h7.7a1 1 0 01.7.3l8 8a1 1 0 010 1.4l-7.7 7.7a1 1 0 01-1.4 0l-8-8a1 1 0 01-.3-.7z" {...p} />
           <Circle cx={8} cy={8} r={1.3} {...p} />
-        </>
-      )}
-      {name === 'info' && (
-        <>
-          <Circle cx={12} cy={12} r={8.5} {...p} />
-          <Path d="M12 11v5.5M12 7.8v.2" {...p} />
         </>
       )}
       {name === 'tanpura' && (

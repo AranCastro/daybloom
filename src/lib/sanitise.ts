@@ -6,7 +6,11 @@
  */
 import type { AppState, Bloom, NudgeLog, Person, Place, Pookalam, PookalamRing, Settings, Task, TaskStep, WidgetKey, WidgetPrefs } from '@/lib/store';
 import type { ActiveTimer, FocusSession } from '@/lib/focus';
-import { cleanTime, MAX_EVERY, MAX_PAST, MAX_TIMES, MIN_EVERY, type PastSchedule, type Routine } from '@/lib/routines';
+import { cleanCard } from '@/lib/desk-card';
+import { cleanDates } from '@/lib/desk-dates';
+import { DESK_FACES, DESK_FINISHES, DESK_PANELS } from '@/lib/desk-faces';
+import { isCity, MAX_CITIES } from '@/lib/earth';
+import { cleanTime, MAX_EVERY, MAX_PAST, MAX_STEPS, MAX_TIMES, MIN_EVERY, type PastSchedule, type Routine } from '@/lib/routines';
 
 type Obj = Record<string, unknown>;
 
@@ -113,7 +117,8 @@ function routine(v: unknown): Routine | undefined {
     createdAt: isNum(v.createdAt) ? v.createdAt : 0,
     ...(v.kind === 'weekly' ? { weekdays } : {}),
     ...(v.kind === 'interval' ? { every: clampInt(v.every, MIN_EVERY, MAX_EVERY) ?? MIN_EVERY } : {}),
-    ...pick(v, { effort: (x) => oneOf(x, EFFORTS) }),
+    ...pick(v, { effort: (x) => oneOf(x, EFFORTS), order: isNum }),
+    ...(Array.isArray(v.steps) && v.steps.some(isStr) ? { steps: v.steps.filter(isStr).slice(0, MAX_STEPS) } : {}),
     ...(Array.isArray(v.past) ? { past: list(v.past, pastSchedule)?.slice(-MAX_PAST) } : {}),
   };
 }
@@ -221,12 +226,26 @@ function settings(v: unknown): Partial<Settings> | undefined {
     focusSound: isStr,
     liveWeather: isBool,
     focusDnd: (x) => oneOf(x, ['ask', 'always', 'never'] as const),
-    deskFace: (x) => oneOf(x, ['bloom', 'numerals', 'focus', 'garden', 'day'] as const),
-    deskFinish: (x) => oneOf(x, ['marigold', 'jasmine', 'kurinji', 'leaf'] as const),
+    deskFace: (x) => oneOf(x, DESK_FACES),
+    deskFinish: (x) => oneOf(x, DESK_FINISHES),
     clock24: isBool,
     deskNight: isBool,
     deskOnCharge: isBool,
+    deskAuto: isBool,
+    deskCity: (x) => x === null || isCity(x),
   });
+  const list = <T extends string>(x: unknown, ok: (y: unknown) => y is T): T[] | undefined => (Array.isArray(x) ? [...new Set(x.filter(ok))] : undefined);
+  const isFace = (x: unknown): x is Settings['deskFace'] => oneOf(x, DESK_FACES);
+  const order = list(v.deskOrder, isFace);
+  if (order) out.deskOrder = order;
+  // At least one face always shows.
+  const hidden = list(v.deskHidden, isFace);
+  if (hidden && hidden.length < DESK_FACES.length) out.deskHidden = hidden;
+  const cities = list(v.deskCities, isCity);
+  if (cities) out.deskCities = cities.slice(0, MAX_CITIES);
+  if (Array.isArray(v.deskPair) && v.deskPair.length === 2 && v.deskPair.every((x) => oneOf(x, DESK_PANELS))) out.deskPair = [v.deskPair[0], v.deskPair[1]];
+  if (Array.isArray(v.deskDates)) out.deskDates = cleanDates(v.deskDates).filter((x) => isDayKey(x.day) && isDayKey(x.from));
+  if (isObj(v.deskCard)) out.deskCard = cleanCard(v.deskCard);
   if (isNum(v.focusVolume)) out.focusVolume = Math.min(1, Math.max(0, v.focusVolume));
   return out;
 }

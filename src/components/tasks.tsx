@@ -19,7 +19,7 @@ import { Icon } from '@/components/icons';
 import { Effort, EFFORTS, effortInfo, rewardLine, stepProgress } from '@/lib/effort';
 import { Text } from '@/components/text';
 import { Button, Input, tap } from '@/components/ui';
-import { defaultRepeat, RepeatDraft, RepeatEditor, STEP, Stepper } from '@/components/repeat-editor';
+import { defaultRepeat, RepeatDraft, RepeatEditor, Stepper } from '@/components/repeat-editor';
 import { Fonts, inkOn, Radius } from '@/constants/theme';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
@@ -27,7 +27,9 @@ import { useQuadrantNames } from '@/lib/labels';
 import { confirmThen } from '@/lib/confirm';
 import { addDays, dayKey, fromKey, prettyDate } from '@/lib/dates';
 import { dueBadge, QUADRANTS, quadrantOf } from '@/lib/quadrants';
+import { checkNotifications } from '@/lib/notify-off';
 import { quickRead } from '@/lib/quick-add';
+import { offerUndo } from '@/lib/undo';
 import { clockText, fromMinutes, repeatLabel, RepeatKind, timeLabel, toMinutes } from '@/lib/routines';
 import { syncRoutinesNow } from '@/lib/routine-sync';
 import {
@@ -40,10 +42,13 @@ import {
   editRoutine,
   editTask,
   getRoutine,
+  getState,
   hapticsOn,
   logProgress,
   makeRoutineFrom,
+  bringBack,
   markNotDone,
+  setSlotMark,
   moveTask,
   openTasks,
   Quadrant,
@@ -114,10 +119,12 @@ export function DueBadge({ due, at, today }: { due?: string; at?: string; today:
 
 export function TaskRow({ task, today, onOpen, compact }: { task: Task; today: string; onOpen: (t: Task) => void; compact?: boolean }) {
   const { color } = useQuadrantColors(task.quadrant);
+  const open = () => (tap(), onOpen(task));
   return (
     <Animated.View entering={FadeIn.duration(250)} style={[styles.row, compact && { paddingVertical: 5 }]}>
       <Checkbox checked={task.done} color={color} onPress={() => toggleTask(task.id)} size={compact ? 20 : 22} label={task.title} />
-      <Pressable style={{ flex: 1 }} onPress={() => (tap(), onOpen(task))}>
+      <View style={{ flex: 1 }}>
+        <Pressable onPress={open} accessibilityRole="button" accessibilityHint="Opens the task">
         <Text
           variant={compact ? 'bodySm' : 'body'}
           color={task.done ? 'textMuted' : 'text'}
@@ -126,8 +133,10 @@ export function TaskRow({ task, today, onOpen, compact }: { task: Task; today: s
           {task.title}
         </Text>
         <StepProgress task={task} compact={compact} />
+        </Pressable>
         {!task.done && (task.due || task.effort) && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 4, alignItems: 'center' }}>
+          <View style={styles.meta}>
+            <Pressable onPress={open} accessible={false} style={[styles.meta, { flexShrink: 1 }]}>
             {task.routineId && task.at && task.due === today ? (
               <View style={styles.routineMeta}>
                 <Icon name="repeat" size={13} color={color} />
@@ -143,12 +152,20 @@ export function TaskRow({ task, today, onOpen, compact }: { task: Task; today: s
                 {effortInfo(task.effort).emoji} {effortInfo(task.effort).label}
               </Text>
             )}
+            </Pressable>
             {task.routineId && task.due === today && <NotDoneButton task={task} />}
           </View>
         )}
-      </Pressable>
+      </View>
     </Animated.View>
   );
+}
+
+/** "Not done" with a few seconds to take it back: the button is easy to hit by mistake. */
+function sayNotDone(task: Task) {
+  const { routineId, due, slot } = task;
+  markNotDone(task.id);
+  if (routineId && due && slot !== undefined) offerUndo('Marked not done', () => setSlotMark(routineId, due, slot, null));
 }
 
 /** "Not done" beside a routine's task: recorded in its history, and the task leaves the matrix. */
@@ -159,7 +176,7 @@ function NotDoneButton({ task }: { task: Task }) {
       hitSlop={8}
       onPress={() => {
         if (hapticsOn()) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        markNotDone(task.id);
+        sayNotDone(task);
       }}
       accessibilityRole="button"
       accessibilityLabel={`Not done: ${task.title}`}
@@ -256,7 +273,7 @@ function StepsEditor({ task, big, draft, setDraft }: { task: Task | null; big: b
           <Icon name="plus" color={text.trim() ? t.brandText : t.textMuted} size={20} />
         </Pressable>
       </View>
-      {task && live && !live.done && (
+      {task && live && !live.done && !live.routineId && (
         <Pressable
           onPress={() => {
             if (logProgress(task.id)) tap('medium');
@@ -338,12 +355,15 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
   const [q, setQ] = useState<Quadrant>(routine?.quadrant ?? task?.quadrant ?? defaultQuadrant);
   const [ownDue, setDue] = useState<string | undefined>(task ? task.due : defaultDue);
   const [ownAt, setAt] = useState<string | undefined>(task?.routineId ? undefined : task?.at);
-  const due = read?.due ?? ownDue;
+  // A time typed without a day keeps the day already chosen; for today it may mean tomorrow, once it has passed.
+  const due = read?.guessed && ownDue && ownDue !== today ? ownDue : (read?.due ?? ownDue);
   const at = due ? (read?.at ?? ownAt) : undefined;
   const [picking, setPicking] = useState(false);
   const [effort, setEffort] = useState<Effort | undefined>(routine ? routine.effort : task?.effort);
   // Steps typed for a new task are kept here until it is added.
-  const [draftSteps, setDraftSteps] = useState<string[]>([]);
+  const [draftSteps, setDraftSteps] = useState<string[]>(routine?.steps ?? []);
+  // A routine's steps are ticked on its task for now; opened from the Routines page, that is today's.
+  const [stepsOf] = useState<Task | null>(() => task ?? (routine && getState().tasks.find((x) => x.routineId === routine.id && x.due === today)) ?? null);
   const presets = DUE_CHOICES.map((c) => (c.days === null ? undefined : dayKey(addDays(fromKey(today), c.days))));
   const custom = !!due && !presets.includes(due);
   // Position of this task among the open tasks of its quadrant (for Move up / Move down).
@@ -360,9 +380,13 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
     setAt(at);
   }
 
-  function save() {
+  function save(sure = false) {
     const clean = (read?.title ?? title).trim();
     if (!clean) return;
+    if (routine && !repeating && !sure) {
+      confirmThen('Change to a one-time task?', `${routine.title} will not come back, and its history is removed. Finished days keep their flowers.`, 'Change', () => save(true));
+      return;
+    }
     if (repeating) {
       const input: RoutineInput = {
         title: clean,
@@ -374,24 +398,26 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
         ...(repeat.kind === 'weekly' ? { weekdays: repeat.weekdays } : {}),
         ...(repeat.kind === 'interval' ? { every: repeat.every } : {}),
       };
-      if (routine) editRoutine(routine.id, input);
+      if (routine) editRoutine(routine.id, stepsOf ? input : { ...input, steps: draftSteps });
       else if (task) makeRoutineFrom(task.id, input);
-      else addRoutine(input);
+      else addRoutine(input, draftSteps);
       // Asks for notification permission the first time a reminder is switched on.
-      if (repeat.remind) void syncRoutinesNow(true);
+      if (repeat.remind) void syncRoutinesNow(true).then(() => checkNotifications('its reminders'));
       if (hapticsOn()) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       onClose();
       return;
     }
     // Switched back to One time: the routine stops, and today's task of it stays as an ordinary task.
+    // Opened from the Routines page there is no task yet: today's open one takes the edit, or a new one is added.
+    const target = task ?? (routine && getState().tasks.find((x) => x.routineId === routine.id && x.due === today && !x.done));
     if (routine) deleteRoutine(routine.id);
-    if (task) editTask(task.id, { title: clean, quadrant: q, due, effort, at });
-    else if (!routine) {
+    if (target) editTask(target.id, { title: clean, quadrant: q, due, effort, at });
+    else {
       const created = addTask(clean, q, due, effort, at);
       for (const st of draftSteps) addStep(created.id, st);
     }
     // Asks for notification permission the first time a task is given a time.
-    if (at) void syncRoutinesNow(true);
+    if (at) void syncRoutinesNow(true).then(() => checkNotifications('its reminder'));
     if (hapticsOn()) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onClose();
   }
@@ -411,7 +437,7 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
               placeholder="What needs doing?"
               autoFocus={!task && !routine}
               returnKeyType="done"
-              onSubmitEditing={save}
+              onSubmitEditing={() => save()}
             />
             {read ? (
               <Animated.View entering={FadeIn.duration(180)} style={[styles.read, { backgroundColor: t.accentSoft }]}>
@@ -453,6 +479,8 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
                   <Pressable
                     key={c.label}
                     onPress={() => (tap(), settle(), setDue(value), setPicking(false))}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
                     style={[styles.dueChip, { borderColor: on ? t.text : t.line, backgroundColor: on ? t.text : 'transparent' }]}>
                     <Text variant="small" strong style={{ color: on ? t.background : t.text }}>
                       {c.label}
@@ -512,10 +540,14 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
                 <>
                   <Stepper
                     label={timeLabel(at)}
-                    onMinus={() => (settle(), setAt(fromMinutes(toMinutes(at) - STEP)))}
-                    onPlus={() => (settle(), setAt(fromMinutes(toMinutes(at) + STEP)))}
+                    onMinus={(by) => (settle(), setAt(fromMinutes(toMinutes(at) - by)))}
+                    onPlus={(by) => (settle(), setAt(fromMinutes(toMinutes(at) + by)))}
                   />
-                  <Text variant="caption">A quiet reminder comes at this time, with Done and Tomorrow buttons.</Text>
+                  <Text variant="caption">
+                    {due === today && toMinutes(at) <= openedAt
+                      ? 'That time has passed today, so no reminder will come.'
+                      : 'A quiet reminder comes at this time, with Done and Tomorrow buttons.'}
+                  </Text>
                 </>
               )}
             </View>
@@ -553,14 +585,14 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
             </Text>
           </View>
 
-          {!repeating && !routine && (
-            <StepsEditor task={task ?? null} big={effort === 'moderate' || effort === 'deep'} draft={draftSteps} setDraft={setDraftSteps} />
+          {(!routine || repeating) && (
+            <StepsEditor task={stepsOf} big={effort === 'moderate' || effort === 'deep'} draft={draftSteps} setDraft={setDraftSteps} />
           )}
 
           <Button
             title={task || routine ? 'Save changes' : repeating ? 'Add routine' : 'Add task'}
             icon={task || routine ? 'check' : 'plus'}
-            onPress={save}
+            onPress={() => save()}
             disabled={!title.trim()}
           />
           {index >= 0 && list.length > 1 && (
@@ -576,14 +608,14 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
               kind="secondary"
               onPress={() => {
                 onClose();
-                router.push({ pathname: '/focus', params: { task: task.id } });
+                router.push({ pathname: '/focus', params: { task: task.id, n: String(Date.now()) } });
               }}
             />
           )}
           {routine && (
             <Pressable
               onPress={() =>
-                confirmThen('Stop this routine?', `${routine.title} will not come back. Finished days keep their flowers.`, 'Stop', () => {
+                confirmThen('Stop this routine?', `${routine.title} will not come back, and its history is removed. Finished days keep their flowers.`, 'Stop', () => {
                   deleteRoutine(routine.id, true);
                   onClose();
                 })
@@ -601,7 +633,7 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
               icon="close"
               kind="secondary"
               onPress={() => {
-                markNotDone(task.id);
+                sayNotDone(task);
                 onClose();
               }}
             />
@@ -611,6 +643,7 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
               onPress={() =>
                 confirmThen(task.routineId ? 'Skip this one today?' : 'Delete this task?', task.title, task.routineId ? 'Skip' : 'Delete', () => {
                   deleteTask(task.id);
+                  if (task.routineId) offerUndo('Skipped for today', () => bringBack(task.routineId!));
                   onClose();
                 })
               }
@@ -690,7 +723,8 @@ const styles = StyleSheet.create({
   pick: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
   calendar: { borderWidth: 1, borderRadius: Radius.md, padding: 10 },
   routineMeta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  notDone: { flexDirection: 'row', alignItems: 'center', gap: 3, borderWidth: 1, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 4, alignItems: 'center' },
+  notDone: { flexDirection: 'row', alignItems: 'center', gap: 3, borderWidth: 1, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 4 },
   dueChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.pill, borderWidth: 1 },
   delete: { flexDirection: 'row', gap: 8, alignSelf: 'center', alignItems: 'center', padding: 8 },
 });

@@ -10,6 +10,8 @@ export type QuickRead = {
   title: string;
   due?: string;
   at?: string;
+  /** Only a time was typed; the day was worked out from it. */
+  guessed?: boolean;
   repeat?: { kind: 'daily' | 'weekly' | 'interval'; weekdays?: number[]; every?: number };
 };
 
@@ -27,6 +29,9 @@ export function quickRead(text: string, today: string, nowMinutes: number): Quic
   let rest = ` ${text.trim().replace(/\s+/g, ' ')} `;
   let at: string | undefined;
   let due: string | undefined;
+  /** "morning", "evening": decides between am and pm, and gives the time when no hour was typed. */
+  let part: string | undefined;
+  let half: string | undefined;
   let repeat: QuickRead['repeat'];
   const base = fromKey(today);
 
@@ -53,9 +58,10 @@ export function quickRead(text: string, today: string, nowMinutes: number): Quic
   };
 
   // Times that can only be times.
-  const clock = (h: number, m: number, half?: string): boolean => {
-    if (m > 59 || (half ? h < 1 || h > 12 : h > 23)) return false;
-    at = `${pad(half ? (h % 12) + (half[0].toLowerCase() === 'p' ? 12 : 0) : h)}:${pad(m)}`;
+  const clock = (h: number, m: number, ampm?: string): boolean => {
+    if (m > 59 || (ampm ? h < 1 || h > 12 : h > 23)) return false;
+    half = ampm;
+    at = `${pad(ampm ? (h % 12) + (ampm[0].toLowerCase() === 'p' ? 12 : 0) : h)}:${pad(m)}`;
     return true;
   };
   if (!take('(?:(?:at|by) )?(\\d{1,2})(?:[:.](\\d{2}))? ?(am|pm|a\\.m\\.?|p\\.m\\.?)', (m) => clock(+m[1], +(m[2] ?? 0), m[3])))
@@ -66,7 +72,7 @@ export function quickRead(text: string, today: string, nowMinutes: number): Quic
   if (
     !take('every (morning|afternoon|evening|night)', (m) => {
       daily();
-      at ??= PART[m[1].toLowerCase()];
+      part = m[1].toLowerCase();
     }) &&
     !take('(?:every day|everyday)', daily) &&
     !take('(?:every weekday|on weekdays)', () => void (repeat = { kind: 'weekly', weekdays: [1, 2, 3, 4, 5] })) &&
@@ -86,19 +92,19 @@ export function quickRead(text: string, today: string, nowMinutes: number): Quic
 
   // Days.
   if (!repeat) {
-    const part = '(?: (morning|afternoon|evening|night))?';
+    const ofDay = '(?: (morning|afternoon|evening|night))?';
     const day = (n: number) => (m: RegExpExecArray) => {
       due = inDays(n);
-      if (m[1]) at ??= PART[m[1].toLowerCase()];
+      if (m[1]) part = m[1].toLowerCase();
     };
     void (
-      take(`day after tomorrow${part}`, day(2)) ||
-      take(`(?:by )?(?:tomorrow|tmrw|tmr)${part}`, day(1)) ||
+      take(`day after tomorrow${ofDay}`, day(2)) ||
+      take(`(?:by )?(?:tomorrow|tmrw|tmr)${ofDay}`, day(1)) ||
       take('this (morning|afternoon|evening)', day(0)) ||
       take('(?:by )?today', () => void (due = today)) ||
       take('tonight', () => {
         due = today;
-        at ??= PART.night;
+        part = 'night';
       }) ||
       take('in (\\d{1,3}|a) (days?|weeks?)', (m) => void (due = inDays((m[1].toLowerCase() === 'a' ? 1 : +m[1]) * (m[2][0].toLowerCase() === 'w' ? 7 : 1)))) ||
       take('next week', () => void (due = inDays(7))) ||
@@ -107,9 +113,9 @@ export function quickRead(text: string, today: string, nowMinutes: number): Quic
       // Day first, as in India. Without a year it needs "on" or "by": "1/2 cup" is not a date.
       take('(?:on |by )?(\\d{1,2})[/-](\\d{1,2})[/-]((?:20)?\\d{2})', (m) => onDate(+m[1], +m[2] - 1, +m[3])) ||
       take('(?:on|by) (\\d{1,2})/(\\d{1,2})', (m) => onDate(+m[1], +m[2] - 1)) ||
-      take(`(?:on|by|this|next) ${DAY}${part}`, (m) => {
+      take(`(?:on|by|this|next) ${DAY}${ofDay}`, (m) => {
         due = onDay(m[1]);
-        if (m[2]) at ??= PART[m[2].toLowerCase()];
+        if (m[2]) part = m[2].toLowerCase();
       }) ||
       // A bare weekday counts only at the end: "Dentist Friday", but not "the Friday report".
       take(`${FULL_DAY}(?= *$)`, (m) => void (due = onDay(m[1])))
@@ -117,16 +123,20 @@ export function quickRead(text: string, today: string, nowMinutes: number): Quic
   }
 
   // "at 6", at the end once the day is out of the way: 1 to 7 are taken as afternoon and evening.
-  if (!at) take('at (\\d{1,2})(?= *$)', (m) => (+m[1] < 1 || +m[1] > 23 ? false : clock(+m[1] < 8 ? +m[1] + 12 : +m[1], 0)));
+  if (!at) take('at (\\d{1,2})(?= *$)', (m) => (+m[1] < 1 || +m[1] > 23 ? false : clock(+m[1] < 8 && !part ? +m[1] + 12 : +m[1], 0)));
+  // "tonight at 7" and "this evening 7:30" are after noon; "every morning at 6" is not.
+  if (at && part && part !== 'morning' && !half && +at.slice(0, 2) < 12) at = `${pad(+at.slice(0, 2) + 12)}${at.slice(2)}`;
+  if (!at && part) at = PART[part];
 
   if (!at && !due && !repeat) return null;
   const title = rest.replace(/\s+([,.!?])/g, '$1').trim().replace(/^[,\-–]\s*|[\s,\-–]+$/g, '').replace(/\s+(?:on|at|by)$/i, '');
   // Only a date was typed: that is the title.
   if (!title) return null;
   // A time alone means the next time the clock shows it.
-  if (at && !due && !repeat) {
+  const guessed = !!at && !due && !repeat;
+  if (guessed && at) {
     const [h, m] = at.split(':').map(Number);
     due = h * 60 + m > nowMinutes ? today : inDays(1);
   }
-  return { title, ...(due ? { due } : {}), ...(at ? { at } : {}), ...(repeat ? { repeat } : {}) };
+  return { title, ...(guessed ? { guessed } : {}), ...(due ? { due } : {}), ...(at ? { at } : {}), ...(repeat ? { repeat } : {}) };
 }

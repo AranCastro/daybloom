@@ -14,6 +14,7 @@ import { Text } from '@/components/text';
 import { Button, Card, Divider, Screen, tap } from '@/components/ui';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
+import { clockText, occursOn, scheduleOn } from '@/lib/routines';
 import { dayKey, fromKey, prettyDate } from '@/lib/dates';
 import { moodOf } from '@/lib/moods';
 import { HeatLevel, levelOf, workByDay, workLine } from '@/lib/productivity';
@@ -53,6 +54,18 @@ export default function CalendarScreen() {
   const late = day === today ? tasks.filter((x) => !x.done && x.due && x.due < today) : [];
   const mood = moodOf(checkins[day]);
   const blooms = garden.filter((b) => dayKey(new Date(b.at)) === day).length;
+  // Routines without a task on that day yet (coming days), or whose task has made way (past days).
+  const routines = useAppState((s) => s.routines);
+  const routineLog = useAppState((s) => s.routineLog);
+  const routineMissed = useAppState((s) => s.routineMissed);
+  const falling = routines
+    .filter((r) => day !== today && !tasks.some((x) => x.routineId === r.id && x.due === day) && occursOn(r, day))
+    .map((r) => {
+      const { times } = scheduleOn(r, day);
+      const [did, missed] = [routineLog[r.id]?.[day] ?? [], routineMissed[r.id]?.[day] ?? []];
+      const past = `${did.length} of ${times.length} done${missed.length ? `, ${missed.length} not done` : ''}`;
+      return { id: r.id, title: r.title, line: day > today ? times.map(clockText).join(', ') : past };
+    });
   const onOpen = (task: Task) => setSheet({ open: true, task });
 
   return (
@@ -91,7 +104,7 @@ export default function CalendarScreen() {
         {day <= today && <MoodTagRow ids={moodTags[day]} />}
         {day <= today && <DayNotesCard day={day} title={day === today ? 'Notes for today' : 'Notes for this day'} compact key={day} />}
 
-        {open.length === 0 && done.length === 0 && late.length === 0 && <Text variant="small">Nothing due on this day.</Text>}
+        {open.length === 0 && done.length === 0 && late.length === 0 && falling.length === 0 && <Text variant="small">Nothing due on this day.</Text>}
         {late.length > 0 && (
           <>
             <Text variant="label" color="accent">
@@ -109,6 +122,15 @@ export default function CalendarScreen() {
         {done.map((task) => (
           <TaskRow key={task.id} task={task} today={today} onOpen={onOpen} />
         ))}
+        {falling.map((r) => (
+          <Pressable key={r.id} onPress={() => (tap(), router.push({ pathname: '/routine/[id]', params: { id: r.id } }))} accessibilityRole="button" style={styles.routine}>
+            <Icon name="repeat" color={t.textSecondary} size={18} />
+            <View style={{ flex: 1 }}>
+              <Text variant="body">{r.title}</Text>
+              <Text variant="caption">{r.line}</Text>
+            </View>
+          </Pressable>
+        ))}
         <Button title="Add a task on this day" icon="plus" kind="secondary" onPress={() => setSheet({ open: true, task: null })} style={{ marginTop: 6 }} />
       </Card>
 
@@ -119,4 +141,5 @@ export default function CalendarScreen() {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  routine: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
 });

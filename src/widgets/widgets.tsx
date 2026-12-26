@@ -404,7 +404,7 @@ export function TasksWidget({ s, p, height, flash }: WidgetProps) {
           {!!sub && <TextWidget text={sub} style={{ fontSize: 11, fontFamily: BODY, color: flash ? p.accent : p.dim }} maxLines={1} truncate="END" />}
         </FlexWidget>
         <TaskControls p={p} widget="Tasks" locked={locked} undo={s.undo.Tasks} />
-        <FlexWidget style={{ height: 30, width: 30, borderRadius: 15, backgroundColor: p.brand, alignItems: 'center', justifyContent: 'center' }} {...open(LINK.matrix)}>
+        <FlexWidget style={{ height: 38, width: 38, borderRadius: 19, backgroundColor: p.brand, alignItems: 'center', justifyContent: 'center' }} {...open(LINK.matrix)}>
           <SvgWidget svg={iconSvg('plus', p.brandInk, 16)} style={{ height: 16, width: 16 }} />
         </FlexWidget>
       </FlexWidget>
@@ -469,7 +469,7 @@ export function FocusWidget({ s, p, width, height, flash }: WidgetProps) {
             <FlexWidget
               clickAction={f.paused ? 'FOCUS_RESUME' : 'FOCUS_PAUSE'}
               accessibilityLabel={f.paused ? 'Resume' : 'Pause'}
-              style={{ height: 30, width: 30, borderRadius: 15, backgroundColor: p.chip, alignItems: 'center', justifyContent: 'center' }}
+              style={{ height: 38, width: 38, borderRadius: 19, backgroundColor: p.chip, alignItems: 'center', justifyContent: 'center' }}
             >
               <SvgWidget svg={iconSvg(f.paused ? 'play' : 'pause', p.ink, 15, f.paused ? p.ink : 'none')} style={{ height: 15, width: 15 }} />
             </FlexWidget>
@@ -480,7 +480,7 @@ export function FocusWidget({ s, p, width, height, flash }: WidgetProps) {
             <FlexWidget
               clickAction="FOCUS_STOP"
               accessibilityLabel="Stop"
-              style={{ height: 30, width: 30, borderRadius: 15, backgroundColor: p.chip, alignItems: 'center', justifyContent: 'center' }}
+              style={{ height: 38, width: 38, borderRadius: 19, backgroundColor: p.chip, alignItems: 'center', justifyContent: 'center' }}
             >
               <SvgWidget svg={iconSvg('stop', p.dim, 13)} style={{ height: 13, width: 13 }} />
             </FlexWidget>
@@ -618,7 +618,7 @@ function TaskControls({ p, widget, locked, undo }: { p: WidgetPalette; widget: '
           clickAction="WIDGET_UNDO"
           clickActionData={{ widget }}
           accessibilityLabel={`Undo: ${undo}`}
-          style={{ flexDirection: 'row', alignItems: 'center', height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: p.line, marginRight: 6 }}
+          style={{ flexDirection: 'row', alignItems: 'center', height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: p.line, marginRight: 6 }}
         >
           <SvgWidget svg={iconSvg('undo', p.ink, 14)} style={{ height: 14, width: 14 }} />
           <TextWidget text=" Undo" style={{ fontSize: 12, fontFamily: BOLD, color: p.ink }} />
@@ -628,7 +628,7 @@ function TaskControls({ p, widget, locked, undo }: { p: WidgetPalette; widget: '
         clickAction="WIDGET_LOCK"
         clickActionData={{ widget }}
         accessibilityLabel={locked ? 'Unlock: allow ticking tasks off here' : 'Lock: stop ticking tasks off by accident'}
-        style={{ height: 30, width: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginRight: 6, ...(locked ? { backgroundColor: p.line } : {}) }}
+        style={{ height: 38, width: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginRight: 6, ...(locked ? { backgroundColor: p.line } : {}) }}
       >
         <SvgWidget svg={iconSvg(locked ? 'lock' : 'unlock', locked ? p.ink : p.muted, 16)} style={{ height: 16, width: 16 }} />
       </FlexWidget>

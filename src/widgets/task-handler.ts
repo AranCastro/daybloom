@@ -19,6 +19,7 @@ import { flowerOf } from '@/lib/flowers';
 import { readItem, writeItem } from '@/lib/kv';
 import { moodOf, MoodValue } from '@/lib/moods';
 import { syncRoutineReminders } from '@/lib/reminders';
+import { syncDailyNow } from '@/lib/routine-sync';
 import { answeredIn, parseInstanceId } from '@/lib/routines';
 import { awardBadges, ensureRoutines, flushState, getState, recordMood, reloadState, setSlotMark, slotMark, TaskWidget, toggleWidgetLock, WIDGET_UNDO_MS, widgetTickTask, widgetUndo } from '@/lib/store';
 import { FLASH_MS, renderFor, setFlash } from '@/widgets/catalogue';
@@ -59,6 +60,7 @@ export async function widgetTaskHandler({ widgetInfo, widgetAction, clickAction,
   reloadState({ silent: true });
   const before = getState().garden.length;
   let routinesChanged = false;
+  let checkedIn = false;
 
   // A task tap comes before the routines move on (below): a widget not redrawn since a routine's next
   // time, or since midnight, still shows the earlier task, and that is the one the tap means.
@@ -77,8 +79,8 @@ export async function widgetTaskHandler({ widgetInfo, widgetAction, clickAction,
     } else {
       const changed = widgetTickTask(widget, id, click === 'TASK_DONE' ? 'done' : 'toggle');
       const task = getState().tasks.find((t) => t.id === id);
-      // A routine task ticked here must not be reminded about any more.
-      if (changed && task?.routineId) routinesChanged = true;
+      // A routine task, or a task with a time, ticked here must not be reminded about any more.
+      if (changed && (task?.routineId || task?.at)) routinesChanged = true;
       const b = getState().garden[0];
       const grew = getState().garden.length - before;
       const bloomed = grew > 1 ? ` · ${grew} flowers bloomed` : grew === 1 && b ? ` · ${flowerOf(b.flower).name} bloomed` : '';
@@ -96,6 +98,7 @@ export async function widgetTaskHandler({ widgetInfo, widgetAction, clickAction,
     const value = Number(clickActionData?.value) as MoodValue;
     if (moodOf(value)) {
       await recordMood(value);
+      checkedIn = true;
       awardBadges();
       const grew = getState().garden.length > before ? ` · ${flowerOf(getState().garden[0].flower).name} bloomed` : '';
       setFlash(name, `Noted: ${moodOf(value)?.label}${grew}`);
@@ -149,7 +152,7 @@ export async function widgetTaskHandler({ widgetInfo, widgetAction, clickAction,
   if (tree) renderWidget(tree);
 
   // Rescheduling reminders can take a few seconds: it runs while the widgets redraw, and is awaited at the end.
-  const reminders = routinesChanged && getState().routines.length ? syncRoutineReminders(getState().routines, getState().tasks, false, new Date(), answeredIn(getState())) : null;
+  const reminders = routinesChanged ? syncRoutineReminders(getState().routines, getState().tasks, false, new Date(), answeredIn(getState())) : null;
 
   // A tap on one widget changes what the others show (streak, garden, tasks), and so do a routine's
   // next time and a new day. Other copies of the widget just drawn are redrawn too.
@@ -169,4 +172,5 @@ export async function widgetTaskHandler({ widgetInfo, widgetAction, clickAction,
     await refreshWidgets();
   }
   await reminders;
+  if (checkedIn) await syncDailyNow();
 }

@@ -7,7 +7,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import { expectReturn } from '@/lib/app-lock';
-import { getState, update } from '@/lib/store';
+import { getState, onErase, update } from '@/lib/store';
 
 export type AvatarPreset = { id: string; kind: 'flower' | 'initial'; flower?: string; bg: { light: string; dark: string } };
 
@@ -50,6 +50,12 @@ function removeOldPhoto() {
     // Already gone.
   }
 }
+
+onErase(() => {
+  if (Platform.OS === 'web') return;
+  const dir = new Directory(Paths.document, 'profile');
+  if (dir.exists) dir.delete();
+});
 
 /** Opens the photo picker (square crop). Returns false if the user cancelled. */
 export async function pickPhoto(): Promise<boolean> {

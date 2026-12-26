@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Flower, Plant } from '@/components/flower';
 import { GardenSky } from '@/components/garden-sky';
-import { haptic } from '@/components/games/fx';
+import { haptic } from '@/components/fx';
 import { Icon, IconName } from '@/components/icons';
 import { Text } from '@/components/text';
 import { tap } from '@/components/ui';
@@ -20,7 +20,7 @@ export const SOURCES: Record<BloomSource, { label: string; icon: IconName; rule:
   checkin: { label: 'Daily check-in', icon: 'sun', rule: 'One flower a day' },
   task: { label: 'Finish a task', icon: 'grid', rule: 'One per task' },
   focus: { label: 'Focus session', icon: 'clock', rule: 'One per session' },
-  game: { label: 'Play a game', icon: 'play', rule: 'One per game a day' },
+  game: { label: 'A small break', icon: 'wind', rule: 'One a day, with Breathe' },
   reach: { label: 'Reach out', icon: 'phone', rule: 'One a day' },
   badge: { label: 'Earn a badge', icon: 'star', rule: 'Always a rare flower' },
 };

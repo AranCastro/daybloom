@@ -6,7 +6,10 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import { AppState as RNAppState, Platform } from 'react-native';
 
-import { addDays, dayKey, fromKey } from '@/lib/dates';
+import { addDays, dayKey, daysBetween, fromKey } from '@/lib/dates';
+import { type DeskCard, NO_CARD } from '@/lib/desk-card';
+import type { DeskDate } from '@/lib/desk-dates';
+import type { DeskFace, DeskFinish, DeskPanel } from '@/lib/desk-faces';
 import { readItem, removeItem, writeItem } from '@/lib/kv';
 import { Badge, newlyEarned } from '@/lib/badges';
 import { FlowerKind, flowerOf, pickFlower } from '@/lib/flowers';
@@ -15,7 +18,7 @@ import { MoodValue } from '@/lib/moods';
 import { sortOpen } from '@/lib/quadrants';
 import { isLowStreak } from '@/lib/nudge-rule';
 import { rewardFor } from '@/lib/effort';
-import { currentSlot, instanceId, MAX_PAST, normaliseTimes, occursOn, parseMade, Routine, SKIPPED_SLOT } from '@/lib/routines';
+import { currentSlot, instanceId, MAX_PAST, normaliseTimes, occursOn, parseMade, Routine, MAX_STEPS, SKIPPED_SLOT } from '@/lib/routines';
 import { sanitise } from '@/lib/sanitise';
 import { deletionsBetween, mergeStates, pruneDeleted, stampChanges } from '@/lib/sync-merge';
 import { cleanMoodWord, CUSTOM_PREFIX, MAX_CUSTOM_MOODS, type MoodTag } from '@/lib/mood-tags';
@@ -148,7 +151,7 @@ export type AppState = {
   avatar: { kind: 'photo'; uri: string } | { kind: 'preset'; id: string } | null;
   tasks: Task[];
   people: Person[];
-  /** Best scores and play counts per game id. */
+  /** Times Breathe was finished (`plays.breathe`), and scores of the games before 4.4. */
   games: { best: Record<string, number>; plays: Record<string, number> };
   /** The unified garden, newest first. */
   garden: Bloom[];
@@ -174,16 +177,12 @@ export type AppState = {
   backup: { lastManual?: number; lastAuto?: number; lastRestore?: number; pendingSave?: boolean };
 };
 
-/** Faces of the desk clock, in the order they are swiped through. */
-export const DESK_FACES = ['bloom', 'numerals', 'focus', 'garden', 'day'] as const;
-export type DeskFace = (typeof DESK_FACES)[number];
-export const DESK_FINISHES = ['marigold', 'jasmine', 'kurinji', 'leaf'] as const;
-export type DeskFinish = (typeof DESK_FINISHES)[number];
+export { DESK_FACES, DESK_FINISHES, DESK_PANELS, type DeskFace, type DeskFinish, type DeskPanel } from '@/lib/desk-faces';
 
 export type Settings = {
   /** Light or dark look; "system" follows the phone. */
   appearance: 'system' | 'light' | 'dark';
-  /** Vibration on taps, check-ins and games. */
+  /** Vibration on taps and check-ins. */
   haptics: boolean;
   /** Turns off decorative animation (breathing orb, screen transitions' flourishes). */
   reduceMotion: boolean;
@@ -209,6 +208,17 @@ export type Settings = {
   clock24: boolean;
   deskNight: boolean;
   deskOnCharge: boolean;
+  /** Faces in the user's own order (new ones join at the end), and the ones left out. */
+  deskOrder: DeskFace[];
+  deskHidden: DeskFace[];
+  /** Changes the face with the hours. */
+  deskAuto: boolean;
+  /** The home city of the Earth face (null: guessed from the time zone), and the clocks beside it. */
+  deskCity: string | null;
+  deskCities: string[];
+  deskPair: [DeskPanel, DeskPanel];
+  deskDates: DeskDate[];
+  deskCard: DeskCard;
 };
 
 export type Place = { id: string; name: string; emoji: string; lat?: number; lon?: number; createdAt: number };
@@ -225,7 +235,7 @@ export type Pookalam = {
   createdAt: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { appearance: 'system', haptics: true, reduceMotion: false, weekStart: 0, focusPreset: 'classic', autoBackup: true, widgetTheme: 'system', focusSound: 'off', focusVolume: 0.6, liveWeather: false, focusDnd: 'ask', deskFace: 'bloom', deskFinish: 'marigold', clock24: false, deskNight: true, deskOnCharge: false };
+export const DEFAULT_SETTINGS: Settings = { appearance: 'system', haptics: true, reduceMotion: false, weekStart: 0, focusPreset: 'classic', autoBackup: true, widgetTheme: 'system', focusSound: 'off', focusVolume: 0.6, liveWeather: false, focusDnd: 'ask', deskFace: 'bloom', deskFinish: 'marigold', clock24: false, deskNight: true, deskOnCharge: false, deskOrder: [], deskHidden: [], deskAuto: false, deskCity: null, deskCities: ['london', 'newyork', 'singapore'], deskPair: ['dial', 'month'], deskDates: [], deskCard: NO_CARD };
 
 export type WidgetPrefs = {
   theme: 'auto' | 'light' | 'dark';
@@ -252,6 +262,8 @@ export const WIDGET_UNDO_MS = 15_000;
 export const DEFAULT_WIDGET_PREFS: WidgetPrefs = { theme: 'auto', opacity: 100, font: 'default', checkbox: true, completed: false };
 
 const KEY = 'nudge.state.v1';
+/** Data that could not be read, put aside for a repair. */
+const DAMAGED_KEY = `${KEY}.damaged`;
 
 const initial: AppState = {
   version: 1,
@@ -393,7 +405,7 @@ function read(): AppState | null {
   } catch {
     // Damaged beyond repair: keep the raw text aside (for support) and start afresh.
     try {
-      writeItem(`${KEY}.damaged`, raw);
+      writeItem(DAMAGED_KEY, raw);
       writeItem(RECOVER_KEY, '1');
     } catch {
       // Nowhere to keep it.
@@ -810,6 +822,7 @@ export function onErase(fn: () => void): () => void {
 export function resetAll() {
   try {
     removeItem(KEY);
+    removeItem(DAMAGED_KEY);
   } catch {
     // The write of the empty state below replaces it anyway.
   }
@@ -901,7 +914,7 @@ export function nudgeMessage(buddyName: string, myName: string): string {
 
 // ── Tasks (Eisenhower matrix) ────────────────────────────────────────────────
 
-function newId(): string {
+export function newId(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 
@@ -947,13 +960,22 @@ export function toggleTask(id: string) {
 export function addStep(taskId: string, title: string) {
   const clean = title.trim().slice(0, 80);
   if (!clean) return;
+  const rid = state.tasks.find((t) => t.id === taskId)?.routineId;
   update((s) => ({
     tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, steps: [...(t.steps ?? []), { id: newId(), title: clean, done: false }] } : t)),
+    // A routine's steps come back with its next task.
+    ...(rid ? { routines: s.routines.map((r) => (r.id === rid ? { ...r, steps: [...(r.steps ?? []), clean].slice(0, MAX_STEPS) } : r)) } : {}),
   }));
 }
 
 export function deleteStep(taskId: string, stepId: string) {
-  update((s) => ({ tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, steps: (t.steps ?? []).filter((x) => x.id !== stepId) } : t)) }));
+  const task = state.tasks.find((t) => t.id === taskId);
+  const title = task?.steps?.find((x) => x.id === stepId)?.title;
+  const without = (steps: string[] = []) => steps.filter((_, i) => i !== steps.indexOf(title ?? ''));
+  update((s) => ({
+    tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, steps: (t.steps ?? []).filter((x) => x.id !== stepId) } : t)),
+    ...(task?.routineId ? { routines: s.routines.map((r) => (r.id === task.routineId ? { ...r, steps: without(r.steps) } : r)) } : {}),
+  }));
 }
 
 /** Ticks a step on or off. Ticking one counts as working on the task today. */
@@ -1085,6 +1107,19 @@ export function setSlotMark(routineId: string, day: string, slot: number, mark: 
     routineLog: withSlot(s.routineLog, routineId, day, slot, mark === 'done'),
     routineMissed: withSlot(s.routineMissed, routineId, day, slot, mark === 'missed'),
   }));
+  // "Not done" taken back: the time is still the current one, so its task returns.
+  const made = parseMade(state.routineMade[routineId]);
+  if (mark === null && day === dayKey() && made?.day === day && made.slot === slot) bringBack(routineId);
+}
+
+/** Works out a routine's task for now again: after "Not done" or "Skip today" is taken back. */
+export function bringBack(routineId: string): void {
+  update((s) => {
+    const routineMade = { ...s.routineMade };
+    delete routineMade[routineId];
+    return { routineMade };
+  });
+  ensureRoutines();
 }
 
 export function deleteTask(id: string) {
@@ -1118,7 +1153,15 @@ export function ensureRoutines(now: Date = new Date()): boolean {
     const made = parseMade(s.routineMade[r.id]);
     return !(made && made.day === today && made.slot >= currentSlot(r.times, minutes));
   });
-  const stale = s.tasks.some((t) => t.routineId && t.due && t.due < today);
+  // The one task each routine may show today: its new one, or the one added last. Anything else goes: another
+  // day's (also a later one, after flying west or a wrong clock), and an earlier time's that a sync brought back.
+  const target = new Map(due.map((r) => [r.id, instanceId(r.id, today, currentSlot(r.times, minutes))]));
+  for (const r of s.routines) {
+    const made = parseMade(s.routineMade[r.id]);
+    if (!target.has(r.id) && made?.day === today && made.slot >= 0) target.set(r.id, instanceId(r.id, today, made.slot));
+  }
+  const isOld = (t: Task) => !!t.routineId && !!t.due && (t.due !== today || (target.has(t.routineId) && t.id !== target.get(t.routineId)));
+  const stale = s.tasks.some(isOld);
   if (!due.length && !stale) return false;
   updateQuiet((cur) => {
     const clearedWork = { ...cur.clearedWork };
@@ -1129,18 +1172,15 @@ export function ensureRoutines(now: Date = new Date()): boolean {
         clearedWork[k] = (clearedWork[k] ?? 0) + 1;
       }
     };
-    // The task each due routine should show now; one already there (say, finished before an edit) is kept.
-    const target = new Map(due.map((r) => [r.id, instanceId(r.id, today, currentSlot(r.times, minutes))]));
     let tasks = cur.tasks.filter((t) => {
-      if (!t.routineId) return true;
-      // Earlier days, and any other task of a routine whose new time has come.
-      const old = (t.due && t.due < today) || (target.has(t.routineId) && t.due === today && t.id !== target.get(t.routineId));
+      const old = isOld(t);
       if (old) clear(t);
       return !old;
     });
     for (const r of due) {
       const slot = currentSlot(r.times, minutes);
       routineMade[r.id] = `${today}#${slot}`;
+      // Already there, say finished before an edit: kept.
       if (tasks.some((t) => t.id === target.get(r.id))) continue;
       // Already answered from the routine's page or a reminder (done or not done): nothing to add.
       if (cur.routineLog[r.id]?.[today]?.includes(slot) || cur.routineMissed[r.id]?.[today]?.includes(slot)) continue;
@@ -1157,6 +1197,8 @@ export function ensureRoutines(now: Date = new Date()): boolean {
           slot,
           at: r.times[slot],
           ...(r.effort ? { effort: r.effort } : {}),
+          ...(r.order !== undefined ? { order: r.order } : {}),
+          ...(r.steps?.length ? { steps: r.steps.map((title) => ({ id: newId(), title, done: false })) } : {}),
         },
       ];
     }
@@ -1165,8 +1207,9 @@ export function ensureRoutines(now: Date = new Date()): boolean {
   return true;
 }
 
-export function addRoutine(input: RoutineInput): Routine {
-  const r: Routine = { ...input, id: newId(), title: input.title.trim(), times: normaliseTimes(input.times), start: input.start ?? dayKey(), createdAt: Date.now() };
+/** `steps` come with every task the routine adds. */
+export function addRoutine(input: RoutineInput, steps: string[] = []): Routine {
+  const r: Routine = { ...input, ...(steps.length ? { steps: steps.slice(0, MAX_STEPS) } : {}), id: newId(), title: input.title.trim(), times: normaliseTimes(input.times), start: input.start ?? dayKey(), createdAt: Date.now() };
   update((s) => ({ routines: [...s.routines, r] }));
   ensureRoutines();
   return r;
@@ -1184,6 +1227,8 @@ export function editRoutine(id: string, patch: Partial<RoutineInput>): void {
   const old = getRoutine(id);
   if (!old) return;
   let next: Routine = { ...old, ...patch, title: (patch.title ?? old.title).trim(), times: normaliseTimes(patch.times ?? old.times) };
+  // In another quadrant it joins at the end, as a moved task does.
+  if (next.quadrant !== old.quadrant) delete next.order;
   const today = dayKey();
   const reschedule =
     next.kind !== old.kind ||
@@ -1198,7 +1243,11 @@ export function editRoutine(id: string, patch: Partial<RoutineInput>): void {
       old.start <= yesterday
         ? [...(old.past ?? []), { until: yesterday, kind: old.kind, weekdays: old.weekdays, every: old.every, start: old.start, times: old.times }].slice(-MAX_PAST)
         : old.past;
-    next = { ...next, start: patch.start ?? (old.start > today ? old.start : today), ...(past ? { past } : {}) };
+    // "Every 14 days" given another time of day keeps its days: it starts on the next one of the old cycle.
+    const sameDays = next.kind === 'interval' && old.kind === 'interval' && next.every === old.every && !!old.every;
+    const into = sameDays ? daysBetween(old.start, today) % (old.every ?? 1) : 0;
+    const from = old.start > today ? old.start : into ? dayKey(addDays(fromKey(today), (old.every ?? 1) - into)) : today;
+    next = { ...next, start: patch.start ?? from, ...(past ? { past } : {}) };
   }
   // Today's answers follow their time of day to its new place in the list; a time taken away loses its answer.
   const moveSlot = (slot: number) => next.times.indexOf(old.times[slot] ?? '');
@@ -1235,7 +1284,7 @@ export function editRoutine(id: string, patch: Partial<RoutineInput>): void {
     }
     return {
       routines,
-      tasks: s.tasks.map((t) => (mine(t) ? { ...t, title: next.title, quadrant: next.quadrant, effort: next.effort } : t)),
+      tasks: s.tasks.map((t) => (mine(t) ? { ...t, title: next.title, quadrant: next.quadrant, effort: next.effort, order: next.order } : t)),
     };
   });
   if (reschedule) {
@@ -1270,7 +1319,7 @@ export function deleteRoutine(id: string, removeToday = false): void {
 export function makeRoutineFrom(taskId: string, input: RoutineInput): Routine {
   const task = state.tasks.find((t) => t.id === taskId);
   if (task && !task.done) update((s) => ({ tasks: s.tasks.filter((t) => t.id !== taskId) }));
-  return addRoutine(input);
+  return addRoutine(input, task?.steps?.filter((x) => !x.done).map((x) => x.title));
 }
 
 /** Removes the finished tasks of one quadrant. Their days keep their calendar shading. */
@@ -1303,7 +1352,12 @@ export function moveTask(id: string, to: 'up' | 'down' | 'top' | 'bottom') {
   list.splice(from, 1);
   list.splice(target, 0, id);
   const pos = new Map(list.map((x, i) => [x, i]));
-  update((s) => ({ tasks: s.tasks.map((t) => (pos.has(t.id) ? { ...t, order: pos.get(t.id) } : t)) }));
+  const places = new Map(state.tasks.flatMap((t) => (t.routineId && pos.has(t.id) ? [[t.routineId, pos.get(t.id)] as const] : [])));
+  update((s) => ({
+    tasks: s.tasks.map((t) => (pos.has(t.id) ? { ...t, order: pos.get(t.id) } : t)),
+    // A routine keeps its place when its next task takes over.
+    ...(places.size ? { routines: s.routines.map((r) => (places.has(r.id) ? { ...r, order: places.get(r.id) } : r)) } : {}),
+  }));
 }
 
 // ── People (support circle matrix) ───────────────────────────────────────────
@@ -1336,24 +1390,12 @@ export function peopleIn(people: Person[], quadrant: CircleQuadrant): Person[] {
     .sort((a, b) => (a.lastReachedAt ?? 0) - (b.lastReachedAt ?? 0) || a.createdAt - b.createdAt);
 }
 
-// ── Games ────────────────────────────────────────────────────────────────────
+// ── Breathe ──────────────────────────────────────────────────────────────────
 
-/** Records a finished round. Returns true when it beats the previous best. */
-const GAME_NAMES: Record<string, string> = { breathe: 'Breathe', bubbles: 'Bubble Pop', memory: 'Pair Up', colours: 'Colour Clash' };
-
-export function recordGame(id: string, score: number, lowerIsBetter = false): boolean {
-  // First finish of each game per day grows a flower.
-  const game = id.startsWith('bubbles') ? 'bubbles' : id.split('-')[0];
-  if (!bloomedToday('game', game)) bloom('game', { ref: game, note: GAME_NAMES[game] ?? 'Game' });
-  const prev = state.games.best[id];
-  const isBest = prev === undefined || (lowerIsBetter ? score < prev : score > prev);
-  update((s) => ({
-    games: {
-      best: isBest ? { ...s.games.best, [id]: score } : s.games.best,
-      plays: { ...s.games.plays, [id]: (s.games.plays[id] ?? 0) + 1 },
-    },
-  }));
-  return isBest;
+/** Records a finished breathing session; the first of the day grows a flower. (`games` also keeps the scores of the games removed in 4.4.) */
+export function recordBreathe() {
+  if (!bloomedToday('game', 'breathe')) bloom('game', { ref: 'breathe', note: 'Breathe' });
+  update((s) => ({ games: { ...s.games, plays: { ...s.games.plays, breathe: (s.games.plays.breathe ?? 0) + 1 } } }));
 }
 
 // ── Badges ───────────────────────────────────────────────────────────────────

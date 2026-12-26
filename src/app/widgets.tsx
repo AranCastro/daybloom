@@ -13,8 +13,7 @@ import { WidgetMock } from '@/components/widget-mock';
 import { WidgetStyleControls } from '@/components/widget-style';
 import { Radius } from '@/constants/theme';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
-import { FocusPreset, pauseTimer, PRESETS, resumeTimer, startFocus, stopTimer } from '@/lib/focus';
-import { getState, setSettings, toggleWidgetLock, useAppState, widgetTickTask, widgetUndo } from '@/lib/store';
+import { setSettings, useAppState } from '@/lib/store';
 import { lookFor, WIDGETS, WidgetSpec } from '@/widgets/catalogue';
 import { snapshot } from '@/widgets/data';
 
@@ -60,7 +59,9 @@ function WidgetCard({ spec }: { spec: WidgetSpec }) {
   const t = useTheme();
   const dark = useIsDark();
   const { width: screen } = useWindowDimensions();
-  const state = useAppState((s) => s);
+  const live = useAppState((s) => s);
+  // The home screen's Undo lasts seconds; a preview has nothing to undo.
+  const state = live.widgetUndo ? { ...live, widgetUndo: null } : live;
   const [busy, setBusy] = useState(false);
   const [styling, setStyling] = useState(false);
 
@@ -117,7 +118,7 @@ function WidgetCard({ spec }: { spec: WidgetSpec }) {
         <Button title="Add to home screen" icon="plus" kind="secondary" loading={busy} onPress={add} />
       ) : (
         <Text variant="small" color="textMuted" center>
-          Try it above. Home screen widgets come with the Android app.
+          Home screen widgets come with the Android app.
         </Text>
       )}
     </Card>
@@ -147,31 +148,15 @@ function WidgetThemeCard() {
   );
 }
 
-/**
- * Taps in a preview mostly do what the real widget does. A mood tap opens Today instead of checking in,
- * so trying the preview cannot record a mood (or nudge a buddy) by accident.
- */
-async function onWidgetClick(action: string, data: Record<string, unknown>) {
+/** A tap in a preview opens the screen it belongs to; only the widget on the home screen ticks, starts or checks in. */
+function onWidgetClick(action: string, data: Record<string, unknown>) {
   tap();
   if (action === 'MOOD') {
     router.navigate('/today');
-  } else if (action === 'TASK_DONE') {
-    widgetTickTask('Tasks', String(data.id ?? ''), 'done');
-  } else if (action === 'TASK_TOGGLE') {
-    widgetTickTask('Matrix', String(data.id ?? ''), 'toggle');
-  } else if (action === 'WIDGET_UNDO') {
-    widgetUndo(data.widget === 'Matrix' ? 'Matrix' : 'Tasks');
-  } else if (action === 'WIDGET_LOCK') {
-    toggleWidgetLock(data.widget === 'Matrix' ? 'Matrix' : 'Tasks');
-  } else if (action === 'FOCUS_START') {
-    const preset = String(data.preset ?? 'classic') as FocusPreset;
-    if (preset in PRESETS && !getState().focus.active) startFocus(preset);
-  } else if (action === 'FOCUS_PAUSE') {
-    pauseTimer();
-  } else if (action === 'FOCUS_RESUME') {
-    resumeTimer();
-  } else if (action === 'FOCUS_STOP') {
-    stopTimer();
+  } else if (action.startsWith('TASK_') || action.startsWith('WIDGET_')) {
+    router.navigate('/matrix');
+  } else if (action.startsWith('FOCUS_')) {
+    router.navigate('/focus');
   } else if (action === 'OPEN_APP') {
     router.navigate('/');
   } else if (action === 'OPEN_URI' && typeof data.uri === 'string') {

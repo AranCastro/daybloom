@@ -91,7 +91,6 @@ export const Fonts = {
   displayItalic: 'Fraunces_400Regular_Italic',
   body: 'Manrope_500Medium',
   bodyStrong: 'Manrope_700Bold',
-  bodyLight: 'Manrope_400Regular',
 } as const;
 
 export const Spacing = {
@@ -101,7 +100,6 @@ export const Spacing = {
   three: 16,
   four: 24,
   five: 32,
-  six: 64,
   /** Side gutter of every screen. */
   screen: 22,
   /** Inner padding of a Card. */

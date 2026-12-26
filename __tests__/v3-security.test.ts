@@ -1,5 +1,7 @@
 /** Version 3 audit fixes: app lock storage, grace and returns; reminder buttons handled once; focus alarm races. */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+let mockDreaming = false;
+jest.mock('@/lib/standby', () => ({ isDreaming: () => mockDreaming }));
 jest.mock('@/lib/kv', () => {
   const mem = new Map<string, string>();
   return {
@@ -156,6 +158,17 @@ describe('when the app locks again', () => {
     expect(locked()).toBe(true);
   });
 
+  it('a night of the screen saver is time away: opening the app afterwards asks for the PIN', () => {
+    lock.setLockAfter(60);
+    lock.onAppStateChange('background', 10_000);
+    mockDreaming = true;
+    lock.onAppStateChange('active', 20_000);
+    lock.onAppStateChange('background', 30_000_000);
+    mockDreaming = false;
+    lock.onAppStateChange('active', 30_001_000);
+    expect(locked()).toBe(true);
+  });
+
   it('a picker or share sheet does not lock on its return, for two minutes at most', () => {
     lock.expectReturn(10_000);
     lock.onAppStateChange('background', 10_000);
@@ -194,7 +207,8 @@ describe('reminder buttons', () => {
     notifications().scheduleNotificationAsync.mockClear();
     expect(await handleCheckinAction('mood-4', 'daily-checkin', 111)).toBe(true);
     expect(await handleCheckinAction('mood-4', 'daily-checkin', 111)).toBe(false);
-    expect(notifications().scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    const noted = jest.mocked(notifications().scheduleNotificationAsync).mock.calls.filter(([n]) => (n as { identifier: string }).identifier === 'checkin-noted');
+    expect(noted).toHaveLength(1);
     // The next day's reminder has the same identifier but a new delivery time.
     expect(await handleCheckinAction('mood-3', 'daily-checkin', 222)).toBe(true);
   });

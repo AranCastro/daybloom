@@ -13,6 +13,7 @@ import { useSyncExternalStore } from 'react';
 import { Platform, AppState as RNAppState } from 'react-native';
 
 import { readItem, removeItem, writeItem } from '@/lib/kv';
+import { isDreaming } from '@/lib/standby';
 
 const KEY = 'daybloom.lock.v1';
 const ATTEMPTS_KEY = 'daybloom.lock-attempts.v1';
@@ -376,6 +377,8 @@ let leftExpected = false;
 /** What the lock does when the app changes state (exported for tests). */
 export function onAppStateChange(s: string, now = Date.now()) {
   if (!saved) return;
+  // The screen saver wakes the app's code with nobody there: the time away goes on counting.
+  if (s === 'active' && isDreaming()) return;
   if (s === 'background') {
     if (backgroundAt === null) leftExpected = now - expectAt <= EXPECT_LEAVE_MS && now <= expectUntil;
     backgroundAt ??= now;

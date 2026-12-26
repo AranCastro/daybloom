@@ -10,6 +10,7 @@ import { flowerOf } from '@/lib/flowers';
 import { readItem, writeItem } from '@/lib/kv';
 import { moodOf } from '@/lib/moods';
 import { CHECKIN_ACTIONS, notifyCheckinNoted, ROUTINE_DONE, ROUTINE_NOT_DONE, TASK_TOMORROW } from '@/lib/reminders';
+import { syncDailyNow } from '@/lib/routine-sync';
 import { parseInstanceId, taskIdFromReminder } from '@/lib/routines';
 import { awardBadges, ensureRoutines, flushState, getState, markNotDone, putOffTask, recordMood, reloadState, setSlotMark, toggleTask } from '@/lib/store';
 
@@ -57,6 +58,7 @@ export async function handleCheckinAction(actionId: string, notificationId?: str
   const grew = getState().garden.length > before ? flowerOf(getState().garden[0].flower).name : undefined;
   if (notificationId) await Notifications.dismissNotificationAsync(notificationId).catch(() => undefined);
   await notifyCheckinNoted(moodOf(action.mood)?.label ?? 'Checked in', grew);
+  await syncDailyNow();
   return true;
 }
 

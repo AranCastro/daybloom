@@ -7,7 +7,7 @@
 import { AppState as RNAppState } from 'react-native';
 
 import { dayKey } from '@/lib/dates';
-import { isTimed, syncRoutineReminders } from '@/lib/reminders';
+import { isTimed, syncDailyReminder, syncRoutineReminders } from '@/lib/reminders';
 import { answeredIn } from '@/lib/routines';
 import { ensureRoutines, getState, subscribe } from '@/lib/store';
 
@@ -25,7 +25,21 @@ export function syncRoutinesNow(ask = false): Promise<void> {
   return syncRoutineReminders(s.routines, s.tasks, ask, new Date(), answeredIn(s));
 }
 
+/** Brings the daily check-in reminder in step with today's check-in. */
+export function syncDailyNow(): Promise<void> {
+  const s = getState();
+  return syncDailyReminder(s.reminder, s.checkins[dayKey()] !== undefined);
+}
+
 export function startRoutineSync(): () => void {
+  let lastDaily = '';
+  const daily = () => {
+    const s = getState();
+    const sig = JSON.stringify([s.reminder, dayKey(), s.checkins[dayKey()] !== undefined]);
+    if (sig === lastDaily) return;
+    lastDaily = sig;
+    void syncDailyNow();
+  };
   let day = dayKey();
   let last = '';
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -45,9 +59,10 @@ export function startRoutineSync(): () => void {
     // The week of reminders moves forward each day even when nothing else changed.
     last = '';
     schedule();
+    daily();
   };
   refresh();
-  const unsub = subscribe(schedule);
+  const unsub = subscribe(() => (schedule(), daily()));
   const app = RNAppState.addEventListener('change', (st) => {
     if (st === 'active') refresh();
     // Timers stop in the background: send a change made just before leaving now, not 1.5 s later.

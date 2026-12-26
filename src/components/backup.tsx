@@ -38,6 +38,30 @@ function describe(s: BackupSummary): string {
   return `Backup from ${s.exportedAt ? prettyDate(new Date(s.exportedAt)) : 'an unknown date'}${s.name ? ` (${s.name})` : ''}: ${bits.join(', ')}.`;
 }
 
+/** Lets the user pick a backup file and brings it back. `replaces`: there is data here to warn about. */
+export async function restoreFromFile(replaces: boolean): Promise<boolean> {
+  try {
+    const picked = await pickBackup();
+    if (!picked) return false;
+    if (!picked.ok) {
+      notify('Cannot restore this file', picked.reason);
+      return false;
+    }
+    const warning = replaces ? '\n\nThis replaces everything now on this phone. Make a backup first if you want to keep it.' : '';
+    if (!(await confirmAsync('Restore this backup?', `${describe(picked.summary)}${warning}`, 'Restore'))) return false;
+    replaceState(picked.backup.state);
+    // Reminders follow the restored settings; a running focus alarm no longer applies.
+    await cancelFocusAlarm().catch(() => {});
+    const r = getState().reminder;
+    if (!WEB) await (r.enabled ? scheduleDailyReminder(r.hour, r.minute) : cancelReminders()).catch(() => {});
+    notify('Restored', 'Your moods, tasks, people and garden are back.');
+    return true;
+  } catch {
+    notify('Restore failed', 'The file could not be opened. Nothing was changed.');
+    return false;
+  }
+}
+
 export function BackupCard() {
   const t = useTheme();
   const info = useAppState((s) => s.backup);
@@ -58,27 +82,8 @@ export function BackupCard() {
 
   async function restore() {
     setBusy('restore');
-    try {
-      const picked = await pickBackup();
-      if (!picked) return;
-      if (!picked.ok) return notify('Cannot restore this file', picked.reason);
-      const yes = await confirmAsync(
-        'Restore this backup?',
-        `${describe(picked.summary)}\n\nThis replaces everything now on this phone. Make a backup first if you want to keep it.`,
-        'Restore',
-      );
-      if (!yes) return;
-      replaceState(picked.backup.state);
-      // Reminders follow the restored settings; a running focus alarm no longer applies.
-      await cancelFocusAlarm().catch(() => {});
-      const r = getState().reminder;
-      if (!WEB) await (r.enabled ? scheduleDailyReminder(r.hour, r.minute) : cancelReminders()).catch(() => {});
-      notify('Restored', 'Your moods, tasks, people and garden are back.');
-    } catch {
-      notify('Restore failed', 'The file could not be opened. Nothing was changed.');
-    } finally {
-      setBusy(null);
-    }
+    await restoreFromFile(true);
+    setBusy(null);
   }
 
   const last = Math.max(info.lastManual ?? 0, info.lastAuto ?? 0) || undefined;
@@ -110,8 +115,8 @@ export function BackupCard() {
             />
           </View>
           <Text variant="small" color="textMuted">
-            Your phone’s own Google backup (Settings › Google › Backup) also includes Daybloom, and restores it when you
-            reinstall or move to a new phone.
+            Your phone’s own Google backup does not include Daybloom. A backup file saved to Drive is what brings your
+            garden back after a reinstall or on a new phone.
           </Text>
         </>
       )}

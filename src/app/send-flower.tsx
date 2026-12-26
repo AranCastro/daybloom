@@ -116,7 +116,7 @@ export default function SendFlower() {
               {FLOWER_LINES.map((l) => {
                 const on = !custom.trim() && l === line;
                 return (
-                  <Pressable key={l} onPress={() => (tap(), setLine(l), setCustom(''))} style={[styles.chip, { borderColor: on ? t.brand : t.line, backgroundColor: on ? t.brand : t.surface }]}>
+                  <Pressable key={l} onPress={() => (tap(), setLine(l), setCustom(''))} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.chip, { borderColor: on ? t.brand : t.line, backgroundColor: on ? t.brand : t.surface }]}>
                     <Text variant="small" strong style={{ color: on ? t.brandText : t.text }}>{l}</Text>
                   </Pressable>
                 );
@@ -126,13 +126,13 @@ export default function SendFlower() {
 
             <Text variant="label">For</Text>
             <View style={styles.wrap}>
-              <Pressable onPress={() => (tap(), setPersonId(undefined))} style={[styles.chip, { borderColor: !person ? t.brand : t.line, backgroundColor: !person ? t.brand : t.surface }]}>
+              <Pressable onPress={() => (tap(), setPersonId(undefined))} accessibilityRole="radio" accessibilityState={{ selected: !person }} style={[styles.chip, { borderColor: !person ? t.brand : t.line, backgroundColor: !person ? t.brand : t.surface }]}>
                 <Text variant="small" strong style={{ color: !person ? t.brandText : t.text }}>Anyone</Text>
               </Pressable>
               {people.map((p) => {
                 const on = p.id === personId;
                 return (
-                  <Pressable key={p.id} onPress={() => (tap(), setPersonId(p.id))} style={[styles.chip, { borderColor: on ? t.brand : t.line, backgroundColor: on ? t.brand : t.surface }]}>
+                  <Pressable key={p.id} onPress={() => (tap(), setPersonId(p.id))} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.chip, { borderColor: on ? t.brand : t.line, backgroundColor: on ? t.brand : t.surface }]}>
                     <Text variant="small" strong style={{ color: on ? t.brandText : t.text }}>{p.name}</Text>
                   </Pressable>
                 );

@@ -15,15 +15,16 @@ import { useTheme } from '@/hooks/use-theme';
 import { QUADRANTS } from '@/lib/quadrants';
 import { CIRCLE } from '@/lib/circle';
 import { prettyTime } from '@/lib/dates';
-import { cancelFocusAlarm, cancelReminders, scheduleDailyReminder } from '@/lib/reminders';
+import { cancelReminders, scheduleDailyReminder } from '@/lib/reminders';
 import { helpline } from '@/lib/region';
-import { disableLock } from '@/lib/app-lock';
+import { eraseEverything, WIPE_TEXT } from '@/lib/wipe';
+import { sayNotificationsOff } from '@/lib/notify-off';
 import { enableLiveWeather } from '@/lib/weather';
 import { dndSupported, openDndAccess, useDndAccess } from '@/lib/focus-dnd';
 import { deleteSyncCopy, signInForSync, signOutOfSync, syncEnabled, syncNow, useSyncInfo } from '@/lib/device-sync';
 import { SyncPinPrompt } from '@/components/sync-pin';
 import app from '../../app.json';
-import { AppState, resetAll, setLabel, setSettings, update, useAppState } from '@/lib/store';
+import { AppState, setLabel, setSettings, update, useAppState } from '@/lib/store';
 
 const TIMES = [
   { label: '8 AM', value: 8 },
@@ -67,10 +68,7 @@ export default function Settings() {
         // Nothing was scheduled, so do not show the reminder as on.
         update({ reminder: { ...next, enabled: false } });
         if (Platform.OS !== 'web') {
-          Alert.alert('Notifications are off', 'Allow notifications for Daybloom in your phone settings to get the daily reminder.', [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'Open settings', onPress: () => Linking.openSettings().catch(() => {}) },
-          ]);
+          sayNotificationsOff('the daily reminder');
         }
       }
     } else {
@@ -80,20 +78,17 @@ export default function Settings() {
 
   function wipe() {
     const go = () => {
-      cancelReminders();
-      cancelFocusAlarm();
-      disableLock();
-      resetAll();
+      eraseEverything();
       // Close Settings and the tabs beneath it first, so a swipe back from onboarding cannot
       // reveal the old screens.
       if (router.canDismiss()) router.dismissAll();
       router.replace('/onboarding');
     };
     if (Platform.OS === 'web') {
-      if (globalThis.confirm?.('Erase everything? This removes all moods and your buddy from this phone.')) go();
+      if (globalThis.confirm?.(`Erase everything? ${WIPE_TEXT}`)) go();
       return;
     }
-    Alert.alert('Erase everything?', 'This removes all moods and your buddy from this phone. It cannot be undone.', [
+    Alert.alert('Erase everything?', WIPE_TEXT, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Erase', style: 'destructive', onPress: go },
     ]);
@@ -159,7 +154,7 @@ export default function Settings() {
         <Text variant="label">Comfort</Text>
         <SettingSwitch
           title="Vibration"
-          detail="A light buzz on taps, check-ins and games"
+          detail="A light buzz on taps and check-ins"
           value={prefs.haptics}
           onChange={(haptics) => setSettings({ haptics })}
         />
@@ -178,8 +173,15 @@ export default function Settings() {
         <Row
           icon="stand"
           title="Desk clock"
-          detail="Stand your phone on its side: a flower that opens with the hours, a focus timer and today's tasks"
+          detail="Stand your phone on its side: eleven faces, from the Earth by day and night to a talk timer and your card"
           onPress={() => router.push('/desk-clock')}
+          right={<Icon name="arrow" color={t.textMuted} size={18} />}
+        />
+        <Row
+          icon="settings"
+          title="Set it up"
+          detail="Faces and their order, cities, countdowns, photos, your card and the screen saver"
+          onPress={() => router.push('/desk-setup')}
           right={<Icon name="arrow" color={t.textMuted} size={18} />}
         />
         <Divider />
@@ -190,7 +192,7 @@ export default function Settings() {
           onChange={(deskOnCharge) => setSettings({ deskOnCharge })}
         />
         <Divider />
-        <SettingSwitch title="Red at night" detail="A dim red clock from 10 PM to 6 AM" value={prefs.deskNight} onChange={(deskNight) => setSettings({ deskNight })} />
+        <SettingSwitch title="Red at night" detail="The clock turns dim and red from 10 PM to 6 AM, and whenever the room is dark" value={prefs.deskNight} onChange={(deskNight) => setSettings({ deskNight })} />
         <Divider />
         <SettingSwitch title="24-hour time" detail="On the desk clock" value={prefs.clock24} onChange={(clock24) => setSettings({ clock24 })} />
       </Card>
@@ -267,6 +269,7 @@ export default function Settings() {
             onValueChange={(enabled) => setReminder({ ...reminder, enabled })}
             trackColor={{ true: t.brand, false: t.line }}
             thumbColor="#fff"
+            accessibilityLabel="Daily reminder"
           />
         </View>
         {reminder.enabled && (
@@ -276,7 +279,7 @@ export default function Settings() {
 
       <Card>
         <Text variant="bodyStrong">Nudge after</Text>
-        <Text variant="small">How many low days in a row before your buddy is asked to call.</Text>
+        <Text variant="small">How many low days in a row before Daybloom offers to message your buddy. You press Send.</Text>
         <Choice
           options={[
             { label: '2 days', value: 2 },
@@ -389,8 +392,8 @@ function LiveWeatherCard() {
   return (
     <Card>
       <SettingSwitch
-        title="Live weather in the garden"
-        detail="Rain, clouds, sun or stars as they are where you are. Uses your approximate location (about 11 km) and Open-Meteo, a free weather service. Off: the garden follows the clock and the season."
+        title="Live weather"
+        detail="Rain, clouds, sun or stars as they are where you are, in the garden and on the desk clock. Uses your approximate location (about 11 km) and Open-Meteo, a free weather service. Off: the garden follows the clock and the season."
         value={on}
         onChange={toggle}
       />
@@ -437,6 +440,8 @@ function Credits() {
           <Text variant="small">Designed and developed Daybloom</Text>
         </View>
       </View>
+      <Row icon="map" title="draran.online" detail="Research, books and training" onPress={() => Linking.openURL('https://draran.online').catch(() => {})} />
+      <Text variant="caption">Earth pictures on the desk clock: NASA Blue Marble and Black Marble.</Text>
       <Row icon="chat" title="arancastro17@gmail.com" onPress={() => Linking.openURL('mailto:arancastro17@gmail.com?subject=Daybloom').catch(() => {})} />
       <Row icon="phone" title="+91 74187 42406" onPress={() => Linking.openURL('tel:+917418742406').catch(() => {})} />
     </Card>

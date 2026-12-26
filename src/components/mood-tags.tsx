@@ -90,6 +90,7 @@ export function MoodTagPicker({ day, mood }: { day: string; mood: number }) {
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on, disabled: !on && full }}
               accessibilityLabel={tag.label}
+              accessibilityHint={mine ? 'Touch and hold to remove it from your list' : undefined}
               disabled={!on && full}
               onPress={() => (tap(), toggleMoodTag(day, tag.id, MAX_TAGS_PER_DAY))}
               style={[

@@ -5,7 +5,7 @@ import { Digits, digitsAspect } from '@/components/desk/digits';
 import { FaceProps, Line } from '@/components/desk/face';
 import { clockDigits, longDate, spokenTime } from '@/lib/desk-clock';
 
-export function NumeralsFace({ w, h, now, finish, h24, ink, line }: FaceProps) {
+export function NumeralsFace({ w, h, now, finish, h24, ink, line, plain }: FaceProps & { /** For the screen saver. */ plain?: boolean }) {
   const text = clockDigits(now, h24);
   const wide = w > h;
   // On an upright screen the hours stand above the minutes.
@@ -16,7 +16,7 @@ export function NumeralsFace({ w, h, now, finish, h24, ink, line }: FaceProps) {
     <View style={styles.face} pointerEvents="none">
       {parts.map((p, i) => (
         <View key={i} style={{ marginTop: i ? -height * 0.14 : 0 }}>
-          <Digits text={p} height={height} finish={finish} label={i ? '' : spokenTime(now, h24)} flip playful />
+          <Digits text={p} height={height} finish={finish} label={i ? '' : spokenTime(now, h24)} flip={!plain} playful plain={plain} />
         </View>
       ))}
       <View style={[wide ? styles.row : styles.column, { marginTop: wide ? -height * 0.02 : 4, gap: wide ? small : 0 }]}>

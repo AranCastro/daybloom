@@ -42,7 +42,7 @@ export function snapshot(s: AppState, now: Date = new Date()) {
     checkedToday: streak.checkedToday,
     week: weekDots(s.checkins, now),
     garden: { total, today: bloomsToday, latest, toGolden, golden: GOLDEN_EVERY, recent: s.garden.slice(0, 5).map((b) => flowerOf(b.flower)) },
-    tasks: focusList(s.tasks, today, low),
+    tasks: focusList(s.tasks, today, low, s.clearedWork?.[today]),
     focus: focusState(s, now),
     reach: reachPicks(s.people),
     matrix: matrixCells(s.tasks, today, s.widgetPrefs.Matrix.completed),
@@ -97,14 +97,14 @@ export function reachUri(phone: string | undefined, mode: 'call' | 'message', op
 }
 
 /** Today's short list, as on the Today screen: due or late first, then "Do first". One task on a low day. */
-function focusList(tasks: Task[], today: string, low: boolean) {
+function focusList(tasks: Task[], today: string, low: boolean, cleared = 0) {
   const dueNow = tasks
     .filter((t) => !t.done && t.due && t.due <= today)
     .sort((a, b) => (a.due ?? '').localeCompare(b.due ?? '') || a.quadrant - b.quadrant || (a.at ?? '').localeCompare(b.at ?? ''));
   const doFirst = sortOpen(tasks.filter((t) => t.quadrant === 1 && !t.done && !dueNow.includes(t)));
   const all = [...dueNow, ...doFirst];
   const limit = low ? 1 : 4;
-  const doneToday = tasks.filter((t) => t.done && t.doneAt && dayKey(new Date(t.doneAt)) === today).length;
+  const doneToday = tasks.filter((t) => t.done && t.doneAt && dayKey(new Date(t.doneAt)) === today).length + cleared;
   return {
     items: all.slice(0, limit).map((t) => ({ id: t.id, title: t.title, quadrant: t.quadrant, due: dueFor(t, today), effort: effortMark(t), steps: stepsText(t), next: t.done ? null : (stepProgress(t)?.next ?? null) })),
     more: Math.max(0, all.length - limit),

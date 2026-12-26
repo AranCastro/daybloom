@@ -1,0 +1,6 @@
+{
+  "name": "daybloom-standby",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Daybloom's desk clock as an Android screen saver, and the time of the next alarm."
+}

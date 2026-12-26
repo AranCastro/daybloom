@@ -8,8 +8,8 @@ import { pluggedIn } from '@/hooks/use-battery';
 import { isLocked } from '@/lib/app-lock';
 import { getState, useAppState } from '@/lib/store';
 
-/** Only from an ordinary screen: never over a game, a form that is being filled in, or the clock itself. */
-const FROM = ['/', '/today', '/matrix', '/focus', '/play', '/circle', '/journey'];
+/** Only from an ordinary screen: never over a form that is being filled in, or the clock itself. */
+const FROM = ['/', '/today', '/matrix', '/focus', '/circle', '/journey'];
 
 export function OpenOnCharge() {
   const on = useAppState((s) => s.settings.deskOnCharge);

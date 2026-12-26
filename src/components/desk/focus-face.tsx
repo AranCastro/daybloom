@@ -24,7 +24,8 @@ export function FocusFace({ w, h, now, night, finish, ink, reward, onCollect, hi
   const preset = active?.preset ?? picked ?? usual;
   const wide = w > h;
   const tall = wide ? h * 0.92 : h * 0.44;
-  const left = active ? remaining(active, now.getTime()) : PRESETS[preset].focus * 60_000;
+  // The clock's minute can lag behind a timer that has only just started.
+  const left = active ? Math.min(active.total, remaining(active, now.getTime())) : PRESETS[preset].focus * 60_000;
   const grow = active ? (active.kind === 'break' ? 1 : 1 - left / active.total) : 0;
   const text = fmtClock(left);
   const room = wide ? w - tall * PLANT_ASPECT - w * 0.1 : w * 0.9;
@@ -53,9 +54,12 @@ export function FocusFace({ w, h, now, night, finish, ink, reward, onCollect, hi
         )}
       </View>
       <View style={{ width: reward ? undefined : room, alignItems: wide ? 'flex-start' : 'center', gap: 4 }} pointerEvents="box-none">
-        <Line size={Math.max(20, Math.min(w, h) * 0.065)} display style={{ color: ink.text }}>
-          {title}
-        </Line>
+        {/* The text lets taps through to the screen behind, which shows and hides the controls. */}
+        <View pointerEvents="none">
+          <Line size={Math.max(20, Math.min(w, h) * 0.065)} display style={{ color: ink.text }}>
+            {title}
+          </Line>
+        </View>
         {reward ? (
           <Animated.View entering={FadeIn.delay(300)} style={[styles.buttons, { marginTop: 14 }]}>
             <DeskButton main ink={ink} icon="leaf" title={`${PRESETS[preset].rest}-minute break`} onPress={() => (onCollect(), void startBreak(preset))} />
@@ -63,11 +67,13 @@ export function FocusFace({ w, h, now, night, finish, ink, reward, onCollect, hi
           </Animated.View>
         ) : (
           <>
-            <Digits text={text} height={height} finish={finish} label={`${text} left`} even />
-            <View style={[styles.track, { backgroundColor: ink.line, width: digitsAspect('00:00', true) * height }]}>
-              <View style={{ width: `${(active ? 1 - left / active.total : 0) * 100}%`, height: '100%', borderRadius: 3, backgroundColor: active?.kind === 'break' ? '#6CC4A6' : ink.text }} />
+            <View pointerEvents="none" style={{ alignItems: wide ? 'flex-start' : 'center', gap: 4 }}>
+              <Digits text={text} height={height} finish={finish} label={`${text} left`} even />
+              <View style={[styles.track, { backgroundColor: ink.line, width: digitsAspect('00:00', true) * height }]}>
+                <View style={{ width: `${(active ? 1 - left / active.total : 0) * 100}%`, height: '100%', borderRadius: 3, backgroundColor: active?.kind === 'break' ? '#6CC4A6' : ink.text }} />
+              </View>
             </View>
-            <View style={styles.buttons}>
+            <View style={styles.buttons} pointerEvents="box-none">
               {!active &&
                 (Object.keys(PRESETS) as FocusPreset[]).map((k) => (
                   <DeskButton key={k} ink={ink} title={`${PRESETS[k].focus}`} selected={k === preset} quiet onPress={() => setPicked(k)} />

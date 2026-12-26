@@ -34,7 +34,7 @@ function hillPath(r: HillRow, w: number, h: number): string {
   return `M0 ${h} L${pts.join(' L')} L${w * (1 + OVER * 2)} ${h} Z`;
 }
 
-export function GardenFace({ w, h, now, night, h24, line, scroll, at }: FaceProps & { scroll: SharedValue<number>; at: number }) {
+export function GardenFace({ w, h, now, night, h24, ink, line, scroll, at, drift }: FaceProps & { drift: { x: number; y: number }; scroll: SharedValue<number>; at: number }) {
   const garden = useAppState((s) => s.garden);
   const orb = skyOrb(now);
   const dark = orb.body === 'moon';
@@ -43,6 +43,7 @@ export function GardenFace({ w, h, now, night, h24, line, scroll, at }: FaceProp
   const height = Math.min(h * (wide ? 0.38 : 0.2), (w * 0.8) / digitsAspect(text));
   const orbSize = Math.min(w, h) * 0.24;
   const minute = now.getMinutes();
+  const date = [styles.date, night && { color: ink.text }];
   let used = 0;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -66,22 +67,6 @@ export function GardenFace({ w, h, now, night, h24, line, scroll, at }: FaceProp
           />
         );
       })}
-      <View style={[styles.clock, { top: h * (wide ? 0.09 : 0.13) }]}>
-        <Digits text={text} height={height} finish={night ? 'ember' : 'jasmine'} label={spokenTime(now, h24)} flip />
-        <Line size={Math.max(16, height * 0.15)} display style={styles.date}>
-          {longDate(now)}
-        </Line>
-        {garden.length === 0 && (
-          <Line size={Math.max(14, height * 0.11)} strong style={styles.date}>
-            The flowers you grow will stand on these hills
-          </Line>
-        )}
-        {!!line && (
-          <Line size={Math.max(14, height * 0.11)} strong style={styles.date}>
-            {line}
-          </Line>
-        )}
-      </View>
       {ROWS.map((row, r) => {
         const from = used;
         used += row.n;
@@ -114,6 +99,24 @@ export function GardenFace({ w, h, now, night, h24, line, scroll, at }: FaceProp
         );
       })}
       {dark && <LinearGradient colors={['rgba(8,12,40,0)', 'rgba(8,12,40,0.58)']} locations={[0.48, 0.64]} style={StyleSheet.absoluteFill} />}
+      {/* For a dark bedroom: the garden is barely there and the time is red. */}
+      {night && <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.8)' }]} />}
+      <View style={[styles.clock, { top: h * (wide ? 0.09 : 0.13), transform: [{ translateX: drift.x }, { translateY: drift.y }] }]}>
+        <Digits text={text} height={height} finish={night ? 'ember' : 'jasmine'} label={spokenTime(now, h24)} flip />
+        <Line size={Math.max(16, height * 0.15)} display style={date}>
+          {longDate(now)}
+        </Line>
+        {garden.length === 0 && (
+          <Line size={Math.max(14, height * 0.11)} strong style={date}>
+            The flowers you grow will stand on these hills
+          </Line>
+        )}
+        {!!line && (
+          <Line size={Math.max(14, height * 0.11)} strong style={date}>
+            {line}
+          </Line>
+        )}
+      </View>
     </View>
   );
 }

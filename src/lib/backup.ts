@@ -2,8 +2,8 @@
  * Backup and restore on the phone.
  * - "Back up now" writes a backup file and opens the share menu, where Google Drive can be picked.
  * - "Restore" opens a backup file (from Drive or the phone) with the system file picker.
- * - Weekly: a fresh backup file is kept in the app's own storage (which Android's Google backup
- *   also copies to Drive) and the user is invited to save it to Drive.
+ * - Weekly: a fresh backup file is kept in the app's own storage (left out of Android's
+ *   own Google backup, see allowBackup in app.json) and the user is invited to save it to Drive.
  */
 import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';

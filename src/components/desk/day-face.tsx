@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Digits, digitsAspect } from '@/components/desk/digits';
 import { FaceProps, Line } from '@/components/desk/face';
 import { Plant } from '@/components/flower';
-import { haptic } from '@/components/games/fx';
+import { haptic } from '@/components/fx';
 import { Icon } from '@/components/icons';
 import { clockDigits, deskTasks, monthName, spokenTime, weekdayName } from '@/lib/desk-clock';
 import { dayGlance } from '@/lib/day-glance';
@@ -31,7 +31,8 @@ export function DayFace({ w, h, now, night, finish, h24, ink, hideNames }: Omit<
   }, [ticked]);
   const shown = deskTasks(tasks.map((x) => (x.done && ticked.includes(x.id) ? { ...x, done: false } : x)), today);
   const isDone = (id: string) => !!tasks.find((x) => x.id === id)?.done;
-  const g = dayGlance(tasks, sessions, garden, today);
+  const cleared = useAppState((s) => s.clearedWork[today]);
+  const g = dayGlance(tasks, sessions, garden, today, cleared);
   const wide = w > h;
   const side = wide ? w * 0.36 : w;
   const date = String(now.getDate());

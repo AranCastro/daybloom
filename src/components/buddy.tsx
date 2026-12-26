@@ -62,6 +62,12 @@ export function NudgeReadyCard() {
             Your message to {first} is ready. Press Send in your messages app.
           </Text>
         </View>
+        {!!buddy.phone && (
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button title="Open SMS again" icon="chat" kind="secondary" onPress={() => send('sms', buddy, myName)} style={{ flex: 1 }} />
+            <Button title="WhatsApp" icon="send" kind="secondary" onPress={() => send('whatsapp', buddy, myName)} style={{ flex: 1 }} />
+          </View>
+        )}
         <Text variant="small">They will only see a request to call. Nothing about your answers is shared.</Text>
       </Card>
     );
@@ -86,7 +92,7 @@ export function NudgeReadyCard() {
         ) : (
           <Button title={`Add ${first}'s phone number`} icon="phone" kind="secondary" onPress={() => router.navigate('/circle')} />
         )}
-        <Pressable onPress={() => (tap(), dismissNudge())} style={{ alignSelf: 'center', padding: 6 }}>
+        <Pressable onPress={() => (tap(), dismissNudge())} accessibilityRole="button" style={{ alignSelf: 'center', padding: 12 }}>
           <Text variant="small" color="textMuted">
             Not now
           </Text>

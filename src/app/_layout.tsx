@@ -13,6 +13,7 @@ import { OpenOnCharge } from '@/components/desk/open-on-charge';
 import { ErrorScreen } from '@/components/error-screen';
 import { LockGate } from '@/components/lock-screen';
 import { RecoveryNotice } from '@/components/recovery-notice';
+import { UndoBar } from '@/components/undo-bar';
 import { SaveFailedBanner } from '@/components/save-failed-banner';
 import { usePhonePortrait } from '@/hooks/use-phone-portrait';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
@@ -122,11 +123,13 @@ export default function RootLayout() {
         <Stack.Screen name="routine/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="thottam" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="desk-clock" options={{ statusBarHidden: true, navigationBarHidden: true, contentStyle: { backgroundColor: '#000000' } }} />
+        <Stack.Screen name="desk-setup" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="send-flower" options={{ animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="game/[id]" options={{ animation: 'fade_from_bottom', gestureEnabled: false }} />
+        <Stack.Screen name="breathe" options={{ animation: 'fade_from_bottom', gestureEnabled: false }} />
       </Stack>
       <OpenOnCharge />
       <BloomToast />
+      <UndoBar />
       <SaveFailedBanner />
       <RecoveryNotice />
       <LockGate />

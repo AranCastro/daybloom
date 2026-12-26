@@ -23,13 +23,12 @@ type Props = {
   /** Day -> dot colours (at most three are drawn). */
   marks?: Record<string, string[]>;
   /** Called when the visible month changes (first day of the month). */
-  onMonth?: (first: Date) => void;
   compact?: boolean;
   /** Day -> productivity level; shades today and past days only. */
   heat?: Record<string, HeatLevel>;
 };
 
-export function MonthCalendar({ selected, onSelect, marks = {}, onMonth, compact, heat }: Props) {
+export function MonthCalendar({ selected, onSelect, marks = {}, compact, heat }: Props) {
   const t = useTheme();
   const shades = HEAT[useIsDark() ? 'dark' : 'light'];
   const today = useToday();
@@ -40,7 +39,6 @@ export function MonthCalendar({ selected, onSelect, marks = {}, onMonth, compact
     tap();
     const next = new Date(month.getFullYear(), month.getMonth() + n, 1);
     setMonth(next);
-    onMonth?.(next);
   }
 
   // Six rows of seven days, starting on the Sunday (or Monday, per Settings) on or before the 1st.

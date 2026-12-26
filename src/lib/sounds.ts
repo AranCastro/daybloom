@@ -21,6 +21,9 @@ export const SOUNDS: readonly FocusSound[] = [
   { id: 'raga-yaman', label: 'Evening raga', icon: 'dusk', blurb: 'Yaman over tanpura', tint: '#5B5FA8' },
 ];
 
+/** The calm ones, for the desk clock at bedtime. */
+export const SLEEP_SOUNDS: readonly SoundId[] = ['rain', 'tanpura', 'raga-yaman', 'wind', 'thunderstorm', 'fire', 'white-noise'];
+
 /** The raga that suits the time of day: Bhairav before noon, Yaman from late afternoon. */
 export function ragaForHour(hour: number): SoundId | null {
   if (hour >= 4 && hour < 12) return 'raga-bhairav';
