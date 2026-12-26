@@ -7,6 +7,9 @@ import { createContext, useContext, useSyncExternalStore } from 'react';
 import { AppState as RNAppState, Platform } from 'react-native';
 
 import { addDays, dayKey, fromKey } from '@/lib/dates';
+import { type DeskCard, NO_CARD } from '@/lib/desk-card';
+import type { DeskDate } from '@/lib/desk-dates';
+import type { DeskFace, DeskFinish, DeskPanel } from '@/lib/desk-faces';
 import { readItem, removeItem, writeItem } from '@/lib/kv';
 import { Badge, newlyEarned } from '@/lib/badges';
 import { FlowerKind, flowerOf, pickFlower } from '@/lib/flowers';
@@ -148,7 +151,7 @@ export type AppState = {
   avatar: { kind: 'photo'; uri: string } | { kind: 'preset'; id: string } | null;
   tasks: Task[];
   people: Person[];
-  /** Best scores and play counts per game id. */
+  /** Times Breathe was finished (`plays.breathe`), and scores of the games before 4.4. */
   games: { best: Record<string, number>; plays: Record<string, number> };
   /** The unified garden, newest first. */
   garden: Bloom[];
@@ -174,16 +177,12 @@ export type AppState = {
   backup: { lastManual?: number; lastAuto?: number; lastRestore?: number; pendingSave?: boolean };
 };
 
-/** Faces of the desk clock, in the order they are swiped through. */
-export const DESK_FACES = ['bloom', 'numerals', 'focus', 'garden', 'day'] as const;
-export type DeskFace = (typeof DESK_FACES)[number];
-export const DESK_FINISHES = ['marigold', 'jasmine', 'kurinji', 'leaf'] as const;
-export type DeskFinish = (typeof DESK_FINISHES)[number];
+export { DESK_FACES, DESK_FINISHES, DESK_PANELS, type DeskFace, type DeskFinish, type DeskPanel } from '@/lib/desk-faces';
 
 export type Settings = {
   /** Light or dark look; "system" follows the phone. */
   appearance: 'system' | 'light' | 'dark';
-  /** Vibration on taps, check-ins and games. */
+  /** Vibration on taps and check-ins. */
   haptics: boolean;
   /** Turns off decorative animation (breathing orb, screen transitions' flourishes). */
   reduceMotion: boolean;
@@ -209,6 +208,17 @@ export type Settings = {
   clock24: boolean;
   deskNight: boolean;
   deskOnCharge: boolean;
+  /** Faces in the user's own order (new ones join at the end), and the ones left out. */
+  deskOrder: DeskFace[];
+  deskHidden: DeskFace[];
+  /** Changes the face with the hours. */
+  deskAuto: boolean;
+  /** The home city of the Earth face (null: guessed from the time zone), and the clocks beside it. */
+  deskCity: string | null;
+  deskCities: string[];
+  deskPair: [DeskPanel, DeskPanel];
+  deskDates: DeskDate[];
+  deskCard: DeskCard;
 };
 
 export type Place = { id: string; name: string; emoji: string; lat?: number; lon?: number; createdAt: number };
@@ -225,7 +235,7 @@ export type Pookalam = {
   createdAt: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { appearance: 'system', haptics: true, reduceMotion: false, weekStart: 0, focusPreset: 'classic', autoBackup: true, widgetTheme: 'system', focusSound: 'off', focusVolume: 0.6, liveWeather: false, focusDnd: 'ask', deskFace: 'bloom', deskFinish: 'marigold', clock24: false, deskNight: true, deskOnCharge: false };
+export const DEFAULT_SETTINGS: Settings = { appearance: 'system', haptics: true, reduceMotion: false, weekStart: 0, focusPreset: 'classic', autoBackup: true, widgetTheme: 'system', focusSound: 'off', focusVolume: 0.6, liveWeather: false, focusDnd: 'ask', deskFace: 'bloom', deskFinish: 'marigold', clock24: false, deskNight: true, deskOnCharge: false, deskOrder: [], deskHidden: [], deskAuto: false, deskCity: null, deskCities: ['london', 'newyork', 'singapore'], deskPair: ['dial', 'month'], deskDates: [], deskCard: NO_CARD };
 
 export type WidgetPrefs = {
   theme: 'auto' | 'light' | 'dark';
@@ -901,7 +911,7 @@ export function nudgeMessage(buddyName: string, myName: string): string {
 
 // ── Tasks (Eisenhower matrix) ────────────────────────────────────────────────
 
-function newId(): string {
+export function newId(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 
@@ -1336,24 +1346,12 @@ export function peopleIn(people: Person[], quadrant: CircleQuadrant): Person[] {
     .sort((a, b) => (a.lastReachedAt ?? 0) - (b.lastReachedAt ?? 0) || a.createdAt - b.createdAt);
 }
 
-// ── Games ────────────────────────────────────────────────────────────────────
+// ── Breathe ──────────────────────────────────────────────────────────────────
 
-/** Records a finished round. Returns true when it beats the previous best. */
-const GAME_NAMES: Record<string, string> = { breathe: 'Breathe', bubbles: 'Bubble Pop', memory: 'Pair Up', colours: 'Colour Clash' };
-
-export function recordGame(id: string, score: number, lowerIsBetter = false): boolean {
-  // First finish of each game per day grows a flower.
-  const game = id.startsWith('bubbles') ? 'bubbles' : id.split('-')[0];
-  if (!bloomedToday('game', game)) bloom('game', { ref: game, note: GAME_NAMES[game] ?? 'Game' });
-  const prev = state.games.best[id];
-  const isBest = prev === undefined || (lowerIsBetter ? score < prev : score > prev);
-  update((s) => ({
-    games: {
-      best: isBest ? { ...s.games.best, [id]: score } : s.games.best,
-      plays: { ...s.games.plays, [id]: (s.games.plays[id] ?? 0) + 1 },
-    },
-  }));
-  return isBest;
+/** Records a finished breathing session; the first of the day grows a flower. (`games` also keeps the scores of the games removed in 4.4.) */
+export function recordBreathe() {
+  if (!bloomedToday('game', 'breathe')) bloom('game', { ref: 'breathe', note: 'Breathe' });
+  update((s) => ({ games: { ...s.games, plays: { ...s.games.plays, breathe: (s.games.plays.breathe ?? 0) + 1 } } }));
 }
 
 // ── Badges ───────────────────────────────────────────────────────────────────

@@ -98,16 +98,6 @@ export const MEDAL_ART: Art = {
   silver: require('../../assets/3d/medal-silver.webp'),
 };
 
-export const BUBBLE_ART: Art = {
-  0: require('../../assets/3d/bubble-0.webp'),
-  1: require('../../assets/3d/bubble-1.webp'),
-  2: require('../../assets/3d/bubble-2.webp'),
-  3: require('../../assets/3d/bubble-3.webp'),
-  4: require('../../assets/3d/bubble-4.webp'),
-  5: require('../../assets/3d/bubble-5.webp'),
-  6: require('../../assets/3d/bubble-6.webp'),
-};
-
 export type Finish = 'ember' | 'jasmine' | 'kurinji' | 'leaf' | 'marigold';
 
 export const DIGIT_ART: Record<Finish, Art> = {

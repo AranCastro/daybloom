@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Digits, digitsAspect } from '@/components/desk/digits';
 import { FaceProps, Line } from '@/components/desk/face';
 import { Plant } from '@/components/flower';
-import { haptic } from '@/components/games/fx';
+import { haptic } from '@/components/fx';
 import { Icon } from '@/components/icons';
 import { clockDigits, deskTasks, monthName, spokenTime, weekdayName } from '@/lib/desk-clock';
 import { dayGlance } from '@/lib/day-glance';

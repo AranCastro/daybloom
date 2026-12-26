@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Used by .github/workflows/phone-check.yml: bash scripts/phone-check.sh <apk> <folder for pictures>
+set -euo pipefail
+APK=$1
+OUT=$2
+APP=online.draran.daybloom
+DREAM=$APP/$APP.standby.StandbyDreamService
+mkdir -p "$OUT"
+FAILED=0
+
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+alive() {
+  if ! adb shell pidof "$APP" > /dev/null; then
+    echo "::error::Daybloom is not running after: $1"
+    FAILED=1
+  fi
+}
+dreaming() {
+  if ! adb shell dumpsys activity services "$APP" | grep -q StandbyDreamService; then
+    echo "::error::The screen saver is not showing: $1"
+    adb shell dumpsys dreams | head -40
+    FAILED=1
+  fi
+}
+
+adb install -r "$APK"
+adb shell settings put system screen_off_timeout 600000
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+adb logcat -c
+
+# The app itself, then the desk clock through its link, face by face.
+adb shell am start -W -a android.intent.action.VIEW -d "daybloom://desk-clock" "$APP"
+sleep 14
+shot 01-clock
+alive "opening the desk clock"
+SIZE=$(adb shell dumpsys window displays | grep -o 'cur=[0-9]*x[0-9]*' | head -1 | cut -d= -f2)
+W=${SIZE%x*}
+H=${SIZE#*x}
+for i in 02 03 04 05 06 07 08 09 10; do
+  adb shell input swipe $((W * 85 / 100)) $((H * 12 / 100)) $((W * 15 / 100)) $((H * 12 / 100)) 250
+  sleep 3
+  shot "$i-clock"
+done
+alive "swiping through the faces"
+
+# The screen saver, first over the open app and then with the app closed.
+adb shell settings put secure screensaver_enabled 1
+adb shell settings put secure screensaver_components "$DREAM"
+adb shell cmd dreams start-dreaming || adb shell am start -n com.android.systemui/.Somnambulator
+sleep 10
+shot 11-saver-app-open
+dreaming "with the app open"
+adb shell cmd dreams stop-dreaming || adb shell input keyevent KEYCODE_WAKEUP
+sleep 4
+alive "the screen saver closed"
+shot 12-after-saver
+
+adb shell am force-stop "$APP"
+sleep 2
+adb shell cmd dreams start-dreaming || adb shell am start -n com.android.systemui/.Somnambulator
+sleep 14
+shot 13-saver-app-closed
+dreaming "with the app closed"
+# Its minute must move on: JavaScript timers run without an activity.
+sleep 62
+shot 14-saver-a-minute-later
+adb shell cmd dreams stop-dreaming || adb shell input keyevent KEYCODE_WAKEUP
+sleep 3
+adb shell am start -W -a android.intent.action.VIEW -d "daybloom://desk-setup" "$APP"
+sleep 8
+shot 15-setup
+alive "opening the app after the screen saver"
+
+adb logcat -d > "$OUT/log.txt"
+if grep -E "FATAL EXCEPTION|Fatal signal|E ReactNativeJS|E DaybloomStandby" "$OUT/log.txt" > "$OUT/errors.txt"; then
+  echo "::error::Errors in the phone's log"
+  grep -E -A25 "FATAL EXCEPTION|Fatal signal|E ReactNativeJS|E DaybloomStandby" "$OUT/log.txt" | head -80
+  FAILED=1
+fi
+exit $FAILED

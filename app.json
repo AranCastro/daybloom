@@ -2,7 +2,7 @@
   "expo": {
     "name": "Daybloom",
     "slug": "daybloom",
-    "version": "4.3.0",
+    "version": "4.4.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "daybloom",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "online.draran.daybloom",
-      "versionCode": 39,
+      "versionCode": 40,
       "adaptiveIcon": {
         "backgroundColor": "#F6F2EC",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -251,7 +251,7 @@
       "reactCompiler": true,
       "baseUrl": "/app"
     },
-    "description": "Grow a little every day: a one-tap mood check-in, tasks, focus timer, calm games and your circle, all growing one garden. After a few low days, one trusted friend is quietly asked to call you.",
+    "description": "Grow a little every day: a one-tap mood check-in, tasks, a focus timer, a desk clock and your circle, all growing one garden. After a few low days, Daybloom offers a message to one trusted friend, which you send with one tap.",
     "backgroundColor": "#F6F2EC",
     "primaryColor": "#2F4A3F"
   }

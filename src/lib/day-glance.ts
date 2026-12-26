@@ -20,6 +20,23 @@ export function dayGlance(tasks: Task[], sessions: FocusSession[], garden: Bloom
   };
 }
 
+/** Petals of the day's flower, of twelve. */
+const PETALS = 12;
+
+/**
+ * The day bloom: the flower on Today opens with the check-in, each of the day's tasks and the first focus
+ * session, all counting the same. One petal is open from the start, so an early morning is a bud, not a zero.
+ */
+export function dayBloom(g: Pick<DayGlance, 'done' | 'total' | 'minutes'>, checkedIn: boolean): { petals: number; full: boolean; line: string } {
+  const done = g.done + (checkedIn ? 1 : 0) + (g.minutes > 0 ? 1 : 0);
+  const all = g.total + 2;
+  const full = done >= all;
+  // Never drawn full before it is.
+  const petals = full ? PETALS : Math.min(PETALS - 1, 1 + Math.round((done / all) * (PETALS - 1)));
+  const line = full ? 'In full bloom' : done === 0 ? 'A bud, for now' : !checkedIn ? 'Opens with your check-in' : g.done < g.total ? 'Opens with each task' : 'A focus session opens the rest';
+  return { petals, full, line };
+}
+
 /** One line for the ring: what is done and what is left. */
 export function glanceLine(g: Pick<DayGlance, 'done' | 'total'>): string {
   if (g.total === 0) return 'Nothing due today';

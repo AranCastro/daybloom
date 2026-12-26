@@ -86,7 +86,7 @@ export default function Onboarding() {
               </View>
               <View style={{ gap: 18, marginTop: 8 }}>
                 <HowRow n="1" icon="sun" title="Tap once a day" text="Choose how today feels. No writing, no journaling." />
-                <HowRow n="2" icon="leaf" title="Everything grows your garden" text="Check-ins, tasks, focus sessions, games and reaching out each grow a flower." />
+                <HowRow n="2" icon="leaf" title="Everything grows your garden" text="Check-ins, tasks, focus sessions, small breaks and reaching out each grow a flower." />
                 <HowRow n="3" icon="people" title="One buddy for hard days" text="After a few low days in a row, one tap asks them to call you. No app or setup for them." />
                 <HowRow n="4" icon="lock" title="Nothing is sent without you" text="You press Send, and the message never mentions your mood. Your answers stay on this phone." />
               </View>

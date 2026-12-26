@@ -159,7 +159,7 @@ export default function Settings() {
         <Text variant="label">Comfort</Text>
         <SettingSwitch
           title="Vibration"
-          detail="A light buzz on taps, check-ins and games"
+          detail="A light buzz on taps and check-ins"
           value={prefs.haptics}
           onChange={(haptics) => setSettings({ haptics })}
         />
@@ -178,8 +178,15 @@ export default function Settings() {
         <Row
           icon="stand"
           title="Desk clock"
-          detail="Stand your phone on its side: a flower that opens with the hours, a focus timer and today's tasks"
+          detail="Stand your phone on its side: ten faces, from the Earth by day and night to a talk timer and your card"
           onPress={() => router.push('/desk-clock')}
+          right={<Icon name="arrow" color={t.textMuted} size={18} />}
+        />
+        <Row
+          icon="settings"
+          title="Set it up"
+          detail="Faces and their order, cities, countdowns, your card and the screen saver"
+          onPress={() => router.push('/desk-setup')}
           right={<Icon name="arrow" color={t.textMuted} size={18} />}
         />
         <Divider />
@@ -389,8 +396,8 @@ function LiveWeatherCard() {
   return (
     <Card>
       <SettingSwitch
-        title="Live weather in the garden"
-        detail="Rain, clouds, sun or stars as they are where you are. Uses your approximate location (about 11 km) and Open-Meteo, a free weather service. Off: the garden follows the clock and the season."
+        title="Live weather"
+        detail="Rain, clouds, sun or stars as they are where you are, in the garden and on the desk clock. Uses your approximate location (about 11 km) and Open-Meteo, a free weather service. Off: the garden follows the clock and the season."
         value={on}
         onChange={toggle}
       />
@@ -437,6 +444,8 @@ function Credits() {
           <Text variant="small">Designed and developed Daybloom</Text>
         </View>
       </View>
+      <Row icon="map" title="draran.online" detail="Research, books and training" onPress={() => Linking.openURL('https://draran.online').catch(() => {})} />
+      <Text variant="caption">Earth pictures on the desk clock: NASA Blue Marble and Black Marble.</Text>
       <Row icon="chat" title="arancastro17@gmail.com" onPress={() => Linking.openURL('mailto:arancastro17@gmail.com?subject=Daybloom').catch(() => {})} />
       <Row icon="phone" title="+91 74187 42406" onPress={() => Linking.openURL('tel:+917418742406').catch(() => {})} />
     </Card>

@@ -1,0 +1,82 @@
+# Runs the release build on an Android emulator: opens the desk clock, swipes through its faces,
+# starts the screen saver with the app open and closed, and fails if anything crashes.
+# The pictures are kept as an artifact, and a small sheet of them in the "Phone pictures" check.
+name: Phone check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['src/**', 'modules/**', 'assets/**', 'app.json', 'index.ts', 'package-lock.json', '.github/workflows/phone-check.yml', 'scripts/phone-check.sh']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      checks: write
+    env:
+      EXPO_NO_TELEMETRY: 1
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build the release APK for the emulator
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          IMAGE="system-images;android-35;google_apis;x86_64"
+          (yes || true) | "$SDK/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$SDK/avdmanager" create avd --force -n phone -k "$IMAGE" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/platform-tools/adb" wait-for-device
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+
+      - name: Open the desk clock and the screen saver
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" bash scripts/phone-check.sh android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/phone"
+
+      - name: Keep the pictures and the log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: phone-check
+          path: ${{ runner.temp }}/phone
+          if-no-files-found: warn
+
+      # A check holds two texts of 65535 characters: enough for one small picture as base64.
+      - name: Show a sheet of the pictures in a check
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIR: ${{ runner.temp }}/phone
+        run: |
+          pip install --quiet pillow
+          python3 scripts/phone-sheet.py "$DIR" > "$RUNNER_TEMP/check.json"
+          gh api "repos/$GITHUB_REPOSITORY/check-runs" --input "$RUNNER_TEMP/check.json" --jq .id

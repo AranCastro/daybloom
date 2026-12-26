@@ -44,8 +44,7 @@ import { addDays, dayKey, fromKey, greetingFor, prettyDate, weekdayShort } from 
 import { isLow, MOODS, MoodValue, moodOf } from '@/lib/moods';
 import { BadgeCelebration } from '@/components/badge';
 import { WeeklyBackupCard } from '@/components/backup';
-import { remaining, sessionsOn } from '@/lib/focus';
-import { gameForMood } from '@/lib/games';
+import { remaining } from '@/lib/focus';
 import { awardBadges, openTasks, peopleIn, Person, recordMood, Task, useAppState, hapticsOn } from '@/lib/store';
 import { helpline } from '@/lib/region';
 import { SKY_ART } from '@/lib/art';
@@ -69,7 +68,7 @@ export default function Today() {
   const { width } = useWindowDimensions();
   const name = useAppState((s) => s.name);
   const checkins = useAppState((s) => s.checkins);
-  const { buddy, automatic } = useBuddy();
+  const { buddy } = useBuddy();
   const [editing, setEditing] = useState(false);
   const [celebrate, setCelebrate] = useState<Badge[]>([]);
   const { today, hour } = useClock();
@@ -261,7 +260,10 @@ export default function Today() {
       {/* Below the check-in, so the day's question comes first and the card does not move as it is answered. */}
       {!fresh && (
         <Animated.View entering={enter(0)} style={styles.stack}>
-          <DayGlanceCard today={today} />
+          <DayGlanceCard today={today}>
+            <TodayTasks lowDay={isLow(checkins[today]) && !editing} today={today} />
+          </DayGlanceCard>
+          <FocusTimerCard />
           <FestivalCard today={today} />
           <WeeklyBackupCard />
         </Animated.View>
@@ -277,49 +279,32 @@ export default function Today() {
           <NudgeReadyCard />
 
           {isLow(checkins[today]) && !editing && <ReachOutCard />}
+          {isLow(checkins[today]) && !editing && <BreatheLink />}
 
           <Animated.View entering={enter(1)}>
             <EnergyCard day={today} hour={hour} />
           </Animated.View>
 
           <Animated.View entering={enter(2)}>
-            <FocusCard lowDay={isLow(checkins[today]) && !editing} today={today} />
-          </Animated.View>
-
-          <Animated.View entering={enter(3)}>
-            <FocusTimerCard today={today} />
-          </Animated.View>
-
-          {todayMood && !editing && <GameLink mood={todayMood.value} />}
-
-          <Animated.View entering={enter(4)}>
             <WeekStrip checkins={checkins} today={today} />
           </Animated.View>
 
-          <Animated.View entering={enter(5)}>
-            <Card onPress={() => router.navigate('/circle')} accessibilityLabel={buddy ? `Your buddy, ${buddy.name}` : 'Choose your buddy'}>
-              <View style={styles.inline}>
-                {buddy ? (
-                  <Avatar person={buddy} size={40} />
-                ) : (
+          {!buddy && (
+            <Animated.View entering={enter(3)}>
+              <Card onPress={() => router.navigate('/circle')} accessibilityLabel="Choose your buddy">
+                <View style={styles.inline}>
                   <View style={[styles.avatar, { backgroundColor: t.surfaceAlt }]}>
-                    <Text variant="bodyStrong" color="textSecondary">
-                      +
-                    </Text>
+                    <Icon name="people" color={t.textSecondary} size={20} />
                   </View>
-                )}
-                <View style={{ flex: 1 }}>
-                  <Text variant="bodyStrong">{buddy ? buddy.name : 'Choose your buddy'}</Text>
-                  <Text variant="small">
-                    {buddy
-                      ? `Your buddy${automatic ? ' (automatic)' : ''}. One tap to reach them on hard days.`
-                      : 'One person to reach on hard days.'}
-                  </Text>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="bodyStrong">Choose your buddy</Text>
+                    <Text variant="small">One person to reach on hard days.</Text>
+                  </View>
+                  <Icon name="arrow" color={t.textMuted} size={20} />
                 </View>
-                <Icon name="arrow" color={t.textMuted} size={20} />
-              </View>
-            </Card>
-          </Animated.View>
+              </Card>
+            </Animated.View>
+          )}
         </>
       )}
     </Screen>
@@ -413,12 +398,10 @@ function FestivalCard({ today: day }: { today: string }) {
   );
 }
 
-/** Pomodoro entry point. */
-function FocusTimerCard({ today }: { today: string }) {
+/** The focus timer, while one is running or a flower waits to be collected. */
+function FocusTimerCard() {
   const t = useTheme();
   const active = useAppState((s) => s.focus.active);
-  const sessions = useAppState((s) => s.focus.sessions);
-  const todays = sessionsOn(sessions, today);
   const [now, setNow] = useState(() => Date.now());
   const appActive = useAppActive();
   const focused = useIsFocused();
@@ -431,27 +414,25 @@ function FocusTimerCard({ today }: { today: string }) {
   }, [ticking]);
   const ready = active?.kind === 'focus' && active.endAt !== null && remaining(active, now) === 0;
 
+  if (!active) return null;
+
   const line = ready
     ? 'Session complete. Your flower is ready to collect.'
-    : active
-      ? active.endAt === null
-        ? 'Paused. Pick up where you left off.'
-        : active.kind === 'break'
-          ? 'On a break.'
-          : 'Focus session in progress.'
-      : todays.length
-        ? `${todays.length} ${todays.length === 1 ? 'flower' : 'flowers'} grown today.`
-        : 'One focus session grows one flower.';
+    : active.endAt === null
+      ? 'Paused. Pick up where you left off.'
+      : active.kind === 'break'
+        ? 'On a break.'
+        : 'Focus session in progress.';
 
   return (
     <Tappable
       onPress={() => router.push('/focus')}
-      style={[styles.gameLink, { backgroundColor: ready ? t.accentSoft : t.surface, borderColor: t.line }]}>
-      <View style={[styles.gameIcon, { backgroundColor: t.surfaceAlt }]}>
+      style={[styles.link, { backgroundColor: ready ? t.accentSoft : t.surface, borderColor: t.line }]}>
+      <View style={[styles.linkIcon, { backgroundColor: t.surfaceAlt }]}>
         <Icon name="clock" color={t.text} size={20} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="bodyStrong">{ready ? 'Collect your flower' : active ? 'Focus timer' : 'Start a focus session'}</Text>
+        <Text variant="bodyStrong">{ready ? 'Collect your flower' : 'Focus timer'}</Text>
         <Text variant="small">{line}</Text>
       </View>
       <Icon name="arrow" color={t.textMuted} size={20} />
@@ -459,21 +440,17 @@ function FocusTimerCard({ today }: { today: string }) {
   );
 }
 
-/** One-line suggestion of today's game, matched to the mood. */
-function GameLink({ mood }: { mood: MoodValue }) {
+/** On a low day: a minute with the breathing orb. */
+function BreatheLink() {
   const t = useTheme();
-  const game = gameForMood(mood);
-  if (!game) return null;
   return (
-    <Tappable
-      onPress={() => router.push({ pathname: '/game/[id]', params: { id: game.id } })}
-      style={[styles.gameLink, { backgroundColor: t.surface, borderColor: t.line }]}>
-      <View style={[styles.gameIcon, { backgroundColor: t.surfaceAlt }]}>
-        <Icon name="play" color={t.text} size={20} />
+    <Tappable onPress={() => router.push('/breathe')} style={[styles.link, { backgroundColor: t.surface, borderColor: t.line }]}>
+      <View style={[styles.linkIcon, { backgroundColor: t.surfaceAlt }]}>
+        <Icon name="wind" color={t.text} size={20} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text variant="bodyStrong">A small break: {game.title}</Text>
-        <Text variant="small">{game.tagline}</Text>
+        <Text variant="bodyStrong">Breathe for a minute</Text>
+        <Text variant="small">Heavy days ask for less. Follow the orb; there is nothing to win.</Text>
       </View>
       <Icon name="arrow" color={t.textMuted} size={20} />
     </Tappable>
@@ -531,7 +508,8 @@ function ReachOutCard() {
 }
 
 /** Today's short list from the matrix: anything due today or late, then "Do first". Lighter on low days. */
-function FocusCard({ lowDay, today }: { lowDay: boolean; today: string }) {
+function TodayTasks({ lowDay, today }: { lowDay: boolean; today: string }) {
+  const t = useTheme();
   const tasks = useAppState((s) => s.tasks);
   const [editing, setEditing] = useState<Task | null>(null);
 
@@ -544,9 +522,9 @@ function FocusCard({ lowDay, today }: { lowDay: boolean; today: string }) {
   const shown = focus.slice(0, limit);
 
   return (
-    <Card>
+    <View style={[styles.tasks, { borderColor: t.line }]}>
       <View style={[styles.inline, { justifyContent: 'space-between' }]}>
-        <Text variant="label">Focus today</Text>
+        <Text variant="label">Next up</Text>
         <Pressable hitSlop={10} onPress={() => (tap(), router.navigate('/matrix'))}>
           <Text variant="small" color="accent">
             Open matrix
@@ -569,7 +547,7 @@ function FocusCard({ lowDay, today }: { lowDay: boolean; today: string }) {
         </Text>
       )}
       <TaskSheet visible={!!editing} task={editing} onClose={() => setEditing(null)} />
-    </Card>
+    </View>
   );
 }
 
@@ -636,6 +614,7 @@ function SupportCard() {
 const styles = StyleSheet.create({
   festival: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: Radius.md },
   header: { gap: 4, marginTop: 8 },
+  tasks: { gap: 10, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
   stack: { gap: Spacing.three },
   tabular: { fontVariant: ['tabular-nums'] },
   steps: { gap: 2, marginTop: 20, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
@@ -647,8 +626,8 @@ const styles = StyleSheet.create({
   orbWrap: { alignItems: 'center', marginBottom: 20, marginTop: 8 },
   change: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 16, marginTop: 6 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  gameLink: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: Radius.lg, borderWidth: 1 },
-  gameIcon: { width: 44, height: 44, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: Radius.lg, borderWidth: 1 },
+  linkIcon: { width: 44, height: 44, borderRadius: Radius.sm, alignItems: 'center', justifyContent: 'center' },
   streakChip: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 40, paddingHorizontal: 12, borderRadius: Radius.pill, borderWidth: 1 },
   gear: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   reach: { gap: 10, paddingTop: 10 },

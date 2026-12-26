@@ -18,7 +18,7 @@ import Svg, { Circle, Line } from 'react-native-svg';
 
 import { Flower, Plant } from '@/components/flower';
 import { confirmStop } from '@/components/confirm-stop';
-import { Confetti, haptic } from '@/components/games/fx';
+import { Confetti, haptic } from '@/components/fx';
 import { Icon } from '@/components/icons';
 import { Text } from '@/components/text';
 import { Button, Card, Choice, Screen, tap } from '@/components/ui';
@@ -415,6 +415,7 @@ export default function FocusScreen() {
               <Button title="Stop" kind="quiet" onPress={() => confirmStop(stopTimer)} style={{ flex: 1 }} />
             </View>
           )}
+          {active?.kind === 'break' && <Button title="Breathe for a minute" icon="wind" onPress={() => router.push('/breathe')} />}
           {active?.kind === 'break' && <Button title="Skip break" kind="secondary" onPress={stopTimer} />}
         </>
       )}

@@ -22,7 +22,6 @@ const ICONS: Record<string, IconName> = {
   focus: 'clock',
   journey: 'leaf',
   circle: 'people',
-  play: 'play',
 };
 
 const glass = Platform.OS === 'ios' && isLiquidGlassAvailable();

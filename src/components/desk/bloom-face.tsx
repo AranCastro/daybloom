@@ -9,7 +9,7 @@ import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { HOUR_ART, HOUR_NIGHT_ART, SKY_ART } from '@/lib/art';
 import { clockDigits, longDate, petalsAt, spokenTime } from '@/lib/desk-clock';
 
-export function BloomFace({ w, h, now, night, finish, h24, ink, line }: FaceProps) {
+export function BloomFace({ w, h, now, night, finish, h24, ink, line, plain }: FaceProps & { /** For the screen saver. */ plain?: boolean }) {
   const wide = w > h;
   const box = wide ? Math.min(h * 0.96, w * 0.48) : Math.min(w * 0.86, h * 0.5);
   const text = clockDigits(now, h24);
@@ -22,7 +22,7 @@ export function BloomFace({ w, h, now, night, finish, h24, ink, line }: FaceProp
         <Bee minute={now.getMinutes()} box={box} night={night} />
       </View>
       <View style={{ alignItems: wide ? 'flex-start' : 'center', width: room }}>
-        <Digits text={text} height={height} finish={finish} label={spokenTime(now, h24)} flip />
+        <Digits text={text} height={height} finish={finish} label={spokenTime(now, h24)} flip={!plain} plain={plain} />
         <Line style={{ color: ink.text, marginLeft: wide ? height * 0.05 : 0 }} display size={Math.max(18, height * 0.17)}>
           {longDate(now)}
         </Line>

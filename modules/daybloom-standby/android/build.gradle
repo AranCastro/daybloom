@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'online.draran.daybloom'
+version = '1.0.0'
+
+android {
+  namespace "online.draran.daybloom.standby"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // The screen saver draws a React Native surface.
+  implementation 'com.facebook.react:react-android'
+}

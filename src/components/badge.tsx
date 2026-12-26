@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
-import { Confetti } from '@/components/games/fx';
+import { Confetti } from '@/components/fx';
 import { Icon } from '@/components/icons';
 import { Text } from '@/components/text';
 import { Tilt } from '@/components/tilt';

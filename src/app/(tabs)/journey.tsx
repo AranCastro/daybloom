@@ -35,7 +35,7 @@ const GO: Record<BloomSource, () => void> = {
   checkin: () => router.navigate('/today'),
   task: () => router.navigate('/matrix'),
   focus: () => router.push('/focus'),
-  game: () => router.navigate('/play'),
+  game: () => router.push('/breathe'),
   reach: () => router.navigate('/circle'),
   badge: () => router.push('/badges'),
 };

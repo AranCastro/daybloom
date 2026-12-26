@@ -6,7 +6,7 @@ import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { haptic } from '@/components/games/fx';
+import { haptic } from '@/components/fx';
 import { Icon } from '@/components/icons';
 import { Text } from '@/components/text';
 import { Backdrop, tap } from '@/components/ui';
