@@ -110,6 +110,14 @@ export default function DeskClock() {
     scroll.set(place.current * w);
   }, [w, list, scroll]);
 
+  // Android lays the wider row out after that effect, and stops a scroll at the old end: with the screen turned
+  // back (as when the screen saver ends) a late face would leave the clock between pages, where nothing is drawn.
+  const onRowLaidOut = (width: number) => {
+    if (Math.abs(width - faces.length * w) > faces.length) return;
+    pager.current?.scrollTo({ x: place.current * w, animated: false });
+    scroll.set(place.current * w);
+  };
+
   const go = (to: DeskFace) => {
     const i = faces.indexOf(to);
     if (i < 0) return;
@@ -297,6 +305,7 @@ export default function DeskClock() {
         contentOffset={{ x: index * w, y: 0 }}
         scrollEventThrottle={16}
         onScroll={onScroll}
+        onContentSizeChange={onRowLaidOut}
         onScrollBeginDrag={touch}>
         {faces.map((f, i) => (
           <View key={f} style={{ width: w, height: h, overflow: 'hidden' }} accessibilityElementsHidden={i !== index} importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}>

@@ -8,7 +8,19 @@ DREAM=$APP/$APP.standby.StandbyDreamService
 mkdir -p "$OUT"
 FAILED=0
 
-shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+# A black screen packs into almost nothing; every picture here should show something.
+shot() {
+  adb exec-out screencap -p > "$OUT/$1.png"
+  local size
+  size=$(stat -c %s "$OUT/$1.png")
+  echo "$1: $size bytes"
+  if [ "$size" -lt 30000 ]; then
+    echo "::error::Nothing on the screen: $1"
+    adb shell dumpsys window | grep -E "mCurrentFocus|mRotation=|cur=" | head -5
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell cat /sdcard/ui.xml | grep -oE 'content-desc="[^"]+"[^>]*bounds="[^"]+"' | head -20
+    FAILED=1
+  fi
+}
 alive() {
   if ! adb shell pidof "$APP" > /dev/null; then
     echo "::error::Daybloom is not running after: $1"
@@ -50,6 +62,13 @@ for i in 02 03 04 05 06 07 08 09 10 11 12 13; do
 done
 alive "swiping through the faces"
 
+# Opened again, it comes back on the last face it showed, once the phone has turned on its side.
+adb shell am force-stop "$APP"
+sleep 2
+adb shell am start -W -a android.intent.action.VIEW -d "daybloom://desk-clock" "$APP"
+sleep 12
+shot 13b-opened-again
+
 # The screen saver, first over the open app and then with the app closed.
 adb shell settings put secure screensaver_enabled 1
 adb shell settings put secure screensaver_components "$DREAM"
@@ -61,6 +80,8 @@ adb shell cmd dreams stop-dreaming || adb shell input keyevent KEYCODE_WAKEUP
 sleep 4
 alive "the screen saver closed"
 shot 15-after-saver
+sleep 6
+shot 15b-after-saver-untouched
 # The app it covered goes on: swipe back to the time and see its minute change.
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
   adb shell input swipe $((W * 15 / 100)) $((H * 12 / 100)) $((W * 85 / 100)) $((H * 12 / 100)) 250

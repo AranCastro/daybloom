@@ -37,7 +37,7 @@ export function Globe({ size, t, centre, home, cities, pin, dim }: Props) {
     return d ? [{ id: `night${i}`, d, share }] : [];
   });
   return (
-    <View style={{ width: size, height: size, opacity: dim ? 0.75 : 1 }} accessible accessibilityRole="image" accessibilityLabel={`The Earth now, day and night${home ? `, seen from above ${home.name}` : ''}`}>
+    <View style={{ width: size, height: size, opacity: dim ? 0.5 : 1 }} accessible accessibilityRole="image" accessibilityLabel={`The Earth now, day and night${home ? `, seen from above ${home.name}` : ''}`}>
       <Image source={GLOBE_DAY[view]} style={{ width: size, height: size }} fadeDuration={0} accessible={false} />
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Defs>
