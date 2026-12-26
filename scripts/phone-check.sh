@@ -8,6 +8,10 @@ DREAM=$APP/$APP.standby.StandbyDreamService
 mkdir -p "$OUT"
 FAILED=0
 
+# What the open window holds: sizes and places of its views, to explain an empty screen.
+layout() {
+  adb shell dumpsys activity "$APP/.MainActivity" 2> /dev/null | grep -E "ReactSurfaceView|ReactRootView|HorizontalScrollView" -A14 | cut -c1-150 | head -70 || true
+}
 # A black screen packs into almost nothing; every picture here should show something.
 shot() {
   adb exec-out screencap -p > "$OUT/$1.png"
@@ -17,7 +21,7 @@ shot() {
   if [ "$size" -lt 30000 ]; then
     echo "::error::Nothing on the screen: $1"
     adb shell dumpsys window | grep -E "mCurrentFocus|mRotation=|cur=" | head -5
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell cat /sdcard/ui.xml | grep -oE 'content-desc="[^"]+"[^>]*bounds="[^"]+"' | head -20
+    layout
     FAILED=1
   fi
 }

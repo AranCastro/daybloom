@@ -107,6 +107,9 @@ class StandbyDreamService : DreamService() {
     react.onHostPause()
     val activity = front?.get() ?: return
     react.onHostResume(activity, activity as? DefaultHardwareBackBtnHandler)
+    // React Native measures the screen when a window is laid out. It last did so for the upright screen saver,
+    // so the app under it is laid out once more, now that its own activity counts again.
+    activity.window.decorView.run { post { requestLayout() } }
   }
 
   companion object {

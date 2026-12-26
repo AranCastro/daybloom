@@ -55,7 +55,10 @@ const BUTTONS: readonly DeskFace[] = ['focus', 'talk', 'day', 'card'];
 const BAR = 66;
 
 export default function DeskClock() {
-  const { width: w, height: h } = useWindowDimensions();
+  // Its own size once it is laid out: the phone's can be out of date just after the screen saver.
+  const phoneSize = useWindowDimensions();
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const { width: w, height: h } = size ?? phoneSize;
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const appActive = useAppActive();
@@ -110,8 +113,8 @@ export default function DeskClock() {
     scroll.set(place.current * w);
   }, [w, list, scroll]);
 
-  // Android lays the wider row out after that effect, and stops a scroll at the old end: with the screen turned
-  // back (as when the screen saver ends) a late face would leave the clock between pages, where nothing is drawn.
+  // Android stops a scroll at the end of the row as it was: once the wider row is laid out, the face takes its
+  // place again, or a late one would leave the clock between pages, where nothing is drawn.
   const onRowLaidOut = (width: number) => {
     if (Math.abs(width - faces.length * w) > faces.length) return;
     pager.current?.scrollTo({ x: place.current * w, animated: false });
@@ -294,7 +297,12 @@ export default function DeskClock() {
   };
 
   return (
-    <View style={styles.root} onTouchStart={touch}>
+    <View
+      style={styles.root}
+      onTouchStart={touch}
+      onLayout={({ nativeEvent: { layout } }) => {
+        if (layout.width > 0 && layout.height > 0) setSize((was) => (was?.width === layout.width && was.height === layout.height ? was : { width: layout.width, height: layout.height }));
+      }}>
       <ScrollView
         ref={pager}
         horizontal
