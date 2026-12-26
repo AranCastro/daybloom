@@ -14,6 +14,7 @@ jest.mock('@/lib/reminders', () => ({
   scheduleFocusAlarm: jest.fn(async () => undefined),
   cancelFocusAlarm: jest.fn(async () => undefined),
   syncRoutineReminders: jest.fn(async () => undefined),
+  syncDailyReminder: jest.fn(async () => undefined),
 }));
 
 import { addDays, dayKey } from '@/lib/dates';

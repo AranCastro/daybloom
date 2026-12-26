@@ -8,20 +8,21 @@ import { Globe } from '@/components/desk/globe';
 import { Icon, IconName } from '@/components/icons';
 import { tap } from '@/components/ui';
 import { clockDigits } from '@/lib/desk-clock';
-import { cityOf, coordText, dayWord, guessCity, hourText, moonAt, sunDay, sunHeight, timeIn, zoneClock } from '@/lib/earth';
+import { cityOf, coordText, dayWord, homeCity, hourText, moonAt, sunDay, sunHeight, timeIn, zoneClock } from '@/lib/earth';
 import { useAppState } from '@/lib/store';
 
 export function EarthFace({ w, h, now, night, finish, h24, ink, plain, pin }: Omit<FaceProps, 'line'> & { /** For the screen saver: no buttons. */ plain?: boolean; pin: string }) {
   const chosen = useAppState((s) => s.settings.deskCity);
   const picked = useAppState((s) => s.settings.deskCities);
-  const home = cityOf(chosen ?? '') ?? guessCity();
-  const cities = picked.flatMap((id) => (id !== home.id && cityOf(id)) || []);
+  // Without a known city the clock is still the phone's own, and the globe turns to its hour.
+  const home = homeCity(chosen);
+  const cities = picked.flatMap((id) => (id !== home?.id && cityOf(id)) || []);
   const [turned, setTurned] = useState<string | null>(null);
-  const centre = cityOf(turned ?? '') ?? home;
+  const centre = cityOf(turned ?? '')?.lon ?? home?.lon ?? -now.getTimezoneOffset() / 4;
   const t = now.getTime();
-  const here = zoneClock(t, home.tz);
+  const here = home && zoneClock(t, home.tz);
   const text = here ? hourText(here, h24).split(' ')[0] : clockDigits(now, h24);
-  const sun = sunDay(home, t);
+  const sun = home && sunDay(home, t);
   const moon = moonAt(t);
   const wide = w > h;
   const globe = wide ? Math.min(h * 0.97, w * 0.47) : Math.min(w * 0.94, h * 0.44);
@@ -29,21 +30,21 @@ export function EarthFace({ w, h, now, night, finish, h24, ink, plain, pin }: Om
   const u = Math.min(wide ? h : h * 0.5, room * 0.86);
   const height = Math.min(u * 0.3, (room * 0.8) / digitsAspect('00:00'));
   const small = Math.max(12, u * 0.04);
-  const clock = (ms: number | null) => (ms === null ? null : timeIn(ms, home.tz, h24));
-  const [rise, set] = [clock(sun.rise), clock(sun.set)];
+  const clock = (ms: number | null) => (ms === null || !home ? null : timeIn(ms, home.tz, h24));
+  const [rise, set] = [clock(sun?.rise ?? null), clock(sun?.set ?? null)];
   return (
     <View style={[styles.face, { flexDirection: wide ? 'row' : 'column', gap: wide ? w * 0.045 : 10 }]} pointerEvents="box-none">
       <View pointerEvents="none">
-        <Globe size={globe} t={t} centre={centre.lon} home={home} cities={cities} pin={pin} dim={night} />
+        <Globe size={globe} t={t} centre={centre} home={home} cities={cities} pin={pin} dim={night} />
       </View>
       <View style={{ width: room }} pointerEvents="box-none">
         <View pointerEvents="none">
           <Line size={Math.max(17, u * 0.066)} display style={{ color: ink.text }}>
-            {home.name}
+            {home?.name ?? 'Your time'}
           </Line>
           <Digits text={text} height={height} finish={finish} label={here ? hourText(here, h24) : text} plain={plain} />
           <View style={[styles.wrap, { marginTop: u * 0.012 }]}>
-            {rise && set ? (
+            {!sun ? null : rise && set ? (
               <>
                 <Fact icon="sunrise" text={rise} say={`Sunrise ${rise}`} size={small * 1.12} ink={ink} />
                 <Fact icon="dusk" text={set} say={`Sunset ${set}`} size={small * 1.12} ink={ink} />
@@ -58,7 +59,7 @@ export function EarthFace({ w, h, now, night, finish, h24, ink, plain, pin }: Om
         <View style={[styles.cities, { marginTop: u * 0.03 }]} pointerEvents="box-none">
           {cities.map((x) => {
             const up = sunHeight(x, t) > -0.833;
-            const word = dayWord(t, x.tz, home.tz);
+            const word = home ? dayWord(t, x.tz, home.tz) : '';
             const time = timeIn(t, x.tz, h24) ?? '';
             return (
               <Pressable
@@ -84,7 +85,7 @@ export function EarthFace({ w, h, now, night, finish, h24, ink, plain, pin }: Om
         </View>
         <View pointerEvents="none" style={{ marginTop: u * 0.022 }}>
           <Line size={Math.max(11, small * 0.86)} numberOfLines={2} style={{ color: ink.soft }}>
-            {`${coordText(home)}, WGS 84 (EPSG:4326). Pictures: NASA Blue Marble and Black Marble`}
+            {home ? `${coordText(home)}, WGS 84 (EPSG:4326). Pictures: NASA Blue Marble and Black Marble` : 'Choose your city in the clock’s settings for sunrise and sunset. Pictures: NASA Blue Marble and Black Marble'}
           </Line>
         </View>
       </View>

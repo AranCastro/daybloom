@@ -21,7 +21,8 @@ export function DayGlanceCard({ today, children }: { today: string; children?: R
   const sessions = useAppState((s) => s.focus.sessions);
   const garden = useAppState((s) => s.garden);
   const checkedIn = useAppState((s) => s.checkins[today] !== undefined);
-  const g = dayGlance(tasks, sessions, garden, today);
+  const cleared = useAppState((s) => s.clearedWork[today]);
+  const g = dayGlance(tasks, sessions, garden, today, cleared);
   const bloom = dayBloom(g, checkedIn);
   const n = g.blooms.length;
 

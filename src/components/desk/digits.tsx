@@ -1,7 +1,7 @@
 /** A line of 3D numerals. Every numeral is a render with its own light and shade (assets/3d). */
 import { Image } from 'expo-image';
 import { Image as PlainImage, View } from 'react-native';
-import Animated, { FlipInXUp } from 'react-native-reanimated';
+import Animated, { FlipInXUp, LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { DIGIT_ART, DIGIT_ASPECT, Finish } from '@/lib/art';
 
@@ -21,7 +21,7 @@ type Props = { text: string; height: number; finish: Finish; label: string; /** 
 
 export function Digits({ text, height, finish, label, flip = false, playful = false, even = false, plain = false }: Props) {
   const chars = [...text];
-  return (
+  const row = (
     <View accessible accessibilityRole="text" accessibilityLabel={label} style={{ flexDirection: 'row', height }}>
       {chars.map((c, i) => {
         // Counted from the right, so 9:59 turning into 10:00 keeps the minutes in place.
@@ -46,4 +46,6 @@ export function Digits({ text, height, finish, label, flip = false, playful = fa
       })}
     </View>
   );
+  // The time is upright from the first moment; only a numeral that changes later flips.
+  return flip ? <LayoutAnimationConfig skipEntering>{row}</LayoutAnimationConfig> : row;
 }

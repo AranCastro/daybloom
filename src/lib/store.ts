@@ -18,7 +18,7 @@ import { MoodValue } from '@/lib/moods';
 import { sortOpen } from '@/lib/quadrants';
 import { isLowStreak } from '@/lib/nudge-rule';
 import { rewardFor } from '@/lib/effort';
-import { currentSlot, instanceId, MAX_PAST, normaliseTimes, occursOn, parseMade, Routine, SKIPPED_SLOT } from '@/lib/routines';
+import { currentSlot, instanceId, MAX_PAST, normaliseTimes, occursOn, parseMade, Routine, MAX_STEPS, SKIPPED_SLOT } from '@/lib/routines';
 import { sanitise } from '@/lib/sanitise';
 import { deletionsBetween, mergeStates, pruneDeleted, stampChanges } from '@/lib/sync-merge';
 import { cleanMoodWord, CUSTOM_PREFIX, MAX_CUSTOM_MOODS, type MoodTag } from '@/lib/mood-tags';
@@ -262,6 +262,8 @@ export const WIDGET_UNDO_MS = 15_000;
 export const DEFAULT_WIDGET_PREFS: WidgetPrefs = { theme: 'auto', opacity: 100, font: 'default', checkbox: true, completed: false };
 
 const KEY = 'nudge.state.v1';
+/** Data that could not be read, put aside for a repair. */
+const DAMAGED_KEY = `${KEY}.damaged`;
 
 const initial: AppState = {
   version: 1,
@@ -403,7 +405,7 @@ function read(): AppState | null {
   } catch {
     // Damaged beyond repair: keep the raw text aside (for support) and start afresh.
     try {
-      writeItem(`${KEY}.damaged`, raw);
+      writeItem(DAMAGED_KEY, raw);
       writeItem(RECOVER_KEY, '1');
     } catch {
       // Nowhere to keep it.
@@ -820,6 +822,7 @@ export function onErase(fn: () => void): () => void {
 export function resetAll() {
   try {
     removeItem(KEY);
+    removeItem(DAMAGED_KEY);
   } catch {
     // The write of the empty state below replaces it anyway.
   }
@@ -957,13 +960,22 @@ export function toggleTask(id: string) {
 export function addStep(taskId: string, title: string) {
   const clean = title.trim().slice(0, 80);
   if (!clean) return;
+  const rid = state.tasks.find((t) => t.id === taskId)?.routineId;
   update((s) => ({
     tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, steps: [...(t.steps ?? []), { id: newId(), title: clean, done: false }] } : t)),
+    // A routine's steps come back with its next task.
+    ...(rid ? { routines: s.routines.map((r) => (r.id === rid ? { ...r, steps: [...(r.steps ?? []), clean].slice(0, MAX_STEPS) } : r)) } : {}),
   }));
 }
 
 export function deleteStep(taskId: string, stepId: string) {
-  update((s) => ({ tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, steps: (t.steps ?? []).filter((x) => x.id !== stepId) } : t)) }));
+  const task = state.tasks.find((t) => t.id === taskId);
+  const title = task?.steps?.find((x) => x.id === stepId)?.title;
+  const without = (steps: string[] = []) => steps.filter((_, i) => i !== steps.indexOf(title ?? ''));
+  update((s) => ({
+    tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, steps: (t.steps ?? []).filter((x) => x.id !== stepId) } : t)),
+    ...(task?.routineId ? { routines: s.routines.map((r) => (r.id === task.routineId ? { ...r, steps: without(r.steps) } : r)) } : {}),
+  }));
 }
 
 /** Ticks a step on or off. Ticking one counts as working on the task today. */
@@ -1095,6 +1107,19 @@ export function setSlotMark(routineId: string, day: string, slot: number, mark: 
     routineLog: withSlot(s.routineLog, routineId, day, slot, mark === 'done'),
     routineMissed: withSlot(s.routineMissed, routineId, day, slot, mark === 'missed'),
   }));
+  // "Not done" taken back: the time is still the current one, so its task returns.
+  const made = parseMade(state.routineMade[routineId]);
+  if (mark === null && day === dayKey() && made?.day === day && made.slot === slot) bringBack(routineId);
+}
+
+/** Works out a routine's task for now again: after "Not done" or "Skip today" is taken back. */
+export function bringBack(routineId: string): void {
+  update((s) => {
+    const routineMade = { ...s.routineMade };
+    delete routineMade[routineId];
+    return { routineMade };
+  });
+  ensureRoutines();
 }
 
 export function deleteTask(id: string) {
@@ -1128,7 +1153,15 @@ export function ensureRoutines(now: Date = new Date()): boolean {
     const made = parseMade(s.routineMade[r.id]);
     return !(made && made.day === today && made.slot >= currentSlot(r.times, minutes));
   });
-  const stale = s.tasks.some((t) => t.routineId && t.due && t.due < today);
+  // The one task each routine may show today: its new one, or the one added last. Anything else goes: another
+  // day's (also a later one, after flying west or a wrong clock), and an earlier time's that a sync brought back.
+  const target = new Map(due.map((r) => [r.id, instanceId(r.id, today, currentSlot(r.times, minutes))]));
+  for (const r of s.routines) {
+    const made = parseMade(s.routineMade[r.id]);
+    if (!target.has(r.id) && made?.day === today && made.slot >= 0) target.set(r.id, instanceId(r.id, today, made.slot));
+  }
+  const isOld = (t: Task) => !!t.routineId && !!t.due && (t.due !== today || (target.has(t.routineId) && t.id !== target.get(t.routineId)));
+  const stale = s.tasks.some(isOld);
   if (!due.length && !stale) return false;
   updateQuiet((cur) => {
     const clearedWork = { ...cur.clearedWork };
@@ -1139,18 +1172,15 @@ export function ensureRoutines(now: Date = new Date()): boolean {
         clearedWork[k] = (clearedWork[k] ?? 0) + 1;
       }
     };
-    // The task each due routine should show now; one already there (say, finished before an edit) is kept.
-    const target = new Map(due.map((r) => [r.id, instanceId(r.id, today, currentSlot(r.times, minutes))]));
     let tasks = cur.tasks.filter((t) => {
-      if (!t.routineId) return true;
-      // Earlier days, and any other task of a routine whose new time has come.
-      const old = (t.due && t.due < today) || (target.has(t.routineId) && t.due === today && t.id !== target.get(t.routineId));
+      const old = isOld(t);
       if (old) clear(t);
       return !old;
     });
     for (const r of due) {
       const slot = currentSlot(r.times, minutes);
       routineMade[r.id] = `${today}#${slot}`;
+      // Already there, say finished before an edit: kept.
       if (tasks.some((t) => t.id === target.get(r.id))) continue;
       // Already answered from the routine's page or a reminder (done or not done): nothing to add.
       if (cur.routineLog[r.id]?.[today]?.includes(slot) || cur.routineMissed[r.id]?.[today]?.includes(slot)) continue;
@@ -1167,6 +1197,8 @@ export function ensureRoutines(now: Date = new Date()): boolean {
           slot,
           at: r.times[slot],
           ...(r.effort ? { effort: r.effort } : {}),
+          ...(r.order !== undefined ? { order: r.order } : {}),
+          ...(r.steps?.length ? { steps: r.steps.map((title) => ({ id: newId(), title, done: false })) } : {}),
         },
       ];
     }
@@ -1175,13 +1207,11 @@ export function ensureRoutines(now: Date = new Date()): boolean {
   return true;
 }
 
-/** `steps` go to today's task of the new routine, when it falls today. */
+/** `steps` come with every task the routine adds. */
 export function addRoutine(input: RoutineInput, steps: string[] = []): Routine {
-  const r: Routine = { ...input, id: newId(), title: input.title.trim(), times: normaliseTimes(input.times), start: input.start ?? dayKey(), createdAt: Date.now() };
+  const r: Routine = { ...input, ...(steps.length ? { steps: steps.slice(0, MAX_STEPS) } : {}), id: newId(), title: input.title.trim(), times: normaliseTimes(input.times), start: input.start ?? dayKey(), createdAt: Date.now() };
   update((s) => ({ routines: [...s.routines, r] }));
   ensureRoutines();
-  const first = steps.length ? state.tasks.find((t) => t.routineId === r.id && !t.done) : undefined;
-  if (first) for (const st of steps) addStep(first.id, st);
   return r;
 }
 
@@ -1197,6 +1227,8 @@ export function editRoutine(id: string, patch: Partial<RoutineInput>): void {
   const old = getRoutine(id);
   if (!old) return;
   let next: Routine = { ...old, ...patch, title: (patch.title ?? old.title).trim(), times: normaliseTimes(patch.times ?? old.times) };
+  // In another quadrant it joins at the end, as a moved task does.
+  if (next.quadrant !== old.quadrant) delete next.order;
   const today = dayKey();
   const reschedule =
     next.kind !== old.kind ||
@@ -1252,7 +1284,7 @@ export function editRoutine(id: string, patch: Partial<RoutineInput>): void {
     }
     return {
       routines,
-      tasks: s.tasks.map((t) => (mine(t) ? { ...t, title: next.title, quadrant: next.quadrant, effort: next.effort } : t)),
+      tasks: s.tasks.map((t) => (mine(t) ? { ...t, title: next.title, quadrant: next.quadrant, effort: next.effort, order: next.order } : t)),
     };
   });
   if (reschedule) {
@@ -1320,7 +1352,12 @@ export function moveTask(id: string, to: 'up' | 'down' | 'top' | 'bottom') {
   list.splice(from, 1);
   list.splice(target, 0, id);
   const pos = new Map(list.map((x, i) => [x, i]));
-  update((s) => ({ tasks: s.tasks.map((t) => (pos.has(t.id) ? { ...t, order: pos.get(t.id) } : t)) }));
+  const places = new Map(state.tasks.flatMap((t) => (t.routineId && pos.has(t.id) ? [[t.routineId, pos.get(t.id)] as const] : [])));
+  update((s) => ({
+    tasks: s.tasks.map((t) => (pos.has(t.id) ? { ...t, order: pos.get(t.id) } : t)),
+    // A routine keeps its place when its next task takes over.
+    ...(places.size ? { routines: s.routines.map((r) => (places.has(r.id) ? { ...r, order: places.get(r.id) } : r)) } : {}),
+  }));
 }
 
 // ── People (support circle matrix) ───────────────────────────────────────────

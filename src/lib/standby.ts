@@ -11,6 +11,7 @@ import { hourText } from '@/lib/earth';
 type StandbyModule = {
   nextAlarm(): number | null;
   openScreenSaverSettings(): boolean;
+  isDreaming(): boolean;
   dim(on: boolean, saver: boolean): void;
   addListener(event: 'onRoomLight', fn: (e: { dark: boolean }) => void): { remove(): void };
 };
@@ -27,14 +28,39 @@ export function nextAlarm(): number | null {
   }
 }
 
+/** Whether the app only looks active because the screen saver is running. */
+export function isDreaming(): boolean {
+  try {
+    return native?.isDreaming() ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/* The phone reports only changes, so whoever joins later (the screen saver over an open clock) is told the last one. */
+let dark = false;
+const watchers = new Set<(dark: boolean) => void>();
+let light: { remove(): void } | undefined;
+
 /** Calls back when the room turns dark or light again. Silent on phones without a light sensor. */
 export function watchRoomLight(fn: (dark: boolean) => void): () => void {
+  watchers.add(fn);
   try {
-    const sub = native?.addListener('onRoomLight', (e) => fn(e.dark));
-    return () => sub?.remove();
+    light ??= native?.addListener('onRoomLight', (e) => {
+      dark = e.dark;
+      watchers.forEach((w) => w(dark));
+    });
   } catch {
-    return () => {};
+    // The clock then goes by the hour alone.
   }
+  if (dark) fn(true);
+  return () => {
+    watchers.delete(fn);
+    if (watchers.size) return;
+    light?.remove();
+    light = undefined;
+    dark = false;
+  };
 }
 
 /** Turns the screen down for the night, or gives it back to the phone's own setting. */

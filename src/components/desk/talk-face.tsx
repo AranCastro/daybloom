@@ -58,7 +58,7 @@ export function TalkFace({ w, h, now: minute, night, finish, h24, ink, on, butto
   const room = code && wide ? w - qr * 1.2 - w * 0.05 : w * 0.96;
   // Seven lengths and Start take about 620 dp; on a narrower screen they need a second row.
   const rows = !talk && wide && w < 640 ? 0.34 : 0.48;
-  const height = Math.min(h * (wide ? (showButtons ? rows : 0.66) : 0.24), room / digitsAspect(text.length > 5 ? '0:00:00' : '00:00', true));
+  const height = Math.min(h * (wide ? (showButtons ? rows : 0.66) : 0.24), room / digitsAspect(text.replace(/\d/g, '0'), true));
   const back = new Date(t + Math.max(0, left));
   const title = !talk
     ? kind === 'watch'

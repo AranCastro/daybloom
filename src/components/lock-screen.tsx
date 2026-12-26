@@ -12,9 +12,8 @@ import { Text } from '@/components/text';
 import { Backdrop, tap } from '@/components/ui';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { disableLock, PIN_LENGTH, unlockWithBiometric, unlockWithPin, useLock, waitLabel } from '@/lib/app-lock';
-import { cancelFocusAlarm } from '@/lib/reminders';
-import { resetAll } from '@/lib/store';
+import { PIN_LENGTH, unlockWithBiometric, unlockWithPin, useLock, waitLabel } from '@/lib/app-lock';
+import { eraseEverything } from '@/lib/wipe';
 
 /** A PIN pad. `onDone` gets each full PIN; return false to shake and clear. */
 export function PinPad({
@@ -107,10 +106,10 @@ export function LockGate() {
   const t = useTheme();
   const [message, setMessage] = useState<string | undefined>();
 
-  // Offer fingerprint straight away when the lock appears.
+  // Offer fingerprint straight away when the lock appears; locked on the way out, once the app is back in front.
   useEffect(() => {
-    if (lock.locked && lock.biometric) void unlockWithBiometric();
-  }, [lock.locked, lock.biometric]);
+    if (lock.locked && lock.biometric && !lock.covered) void unlockWithBiometric();
+  }, [lock.locked, lock.biometric, lock.covered]);
 
   // Away from the app: an opaque cover, so the screen behind never shows before the lock decides.
   if (!lock.locked) {
@@ -128,9 +127,7 @@ export function LockGate() {
     const title = 'Forgot your PIN?';
     const msg = 'The PIN cannot be recovered. You can erase everything in Daybloom and start again (restore a backup afterwards if you have one).';
     const erase = () => {
-      disableLock();
-      void cancelFocusAlarm().catch(() => undefined);
-      resetAll();
+      eraseEverything();
       router.replace('/onboarding');
     };
     if (Platform.OS === 'web') {

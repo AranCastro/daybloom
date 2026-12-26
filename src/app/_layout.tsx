@@ -13,6 +13,7 @@ import { OpenOnCharge } from '@/components/desk/open-on-charge';
 import { ErrorScreen } from '@/components/error-screen';
 import { LockGate } from '@/components/lock-screen';
 import { RecoveryNotice } from '@/components/recovery-notice';
+import { UndoBar } from '@/components/undo-bar';
 import { SaveFailedBanner } from '@/components/save-failed-banner';
 import { usePhonePortrait } from '@/hooks/use-phone-portrait';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
@@ -128,6 +129,7 @@ export default function RootLayout() {
       </Stack>
       <OpenOnCharge />
       <BloomToast />
+      <UndoBar />
       <SaveFailedBanner />
       <RecoveryNotice />
       <LockGate />

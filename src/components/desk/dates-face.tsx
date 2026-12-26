@@ -1,5 +1,4 @@
 /** Days left to what is coming: a paper, a workshop, a birthday. */
-import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { DeskButton } from '@/components/desk/desk-button';
@@ -14,7 +13,7 @@ import { useAppState } from '@/lib/store';
 const ROW = 54;
 const daysText = (n: number) => (n === 0 ? 'Today' : n === 1 ? '1 day' : `${n} days`);
 
-export function DatesFace({ w, h, now, finish, ink, hideNames }: Omit<FaceProps, 'line'> & { hideNames: boolean }) {
+export function DatesFace({ w, h, now, finish, ink, hideNames, onSetup }: Omit<FaceProps, 'line'> & { hideNames: boolean; onSetup: () => void }) {
   const dates = useAppState((s) => s.settings.deskDates);
   const tasks = useAppState((s) => s.tasks);
   const all = countdowns(dates, tasks, dayKey(now));
@@ -31,7 +30,7 @@ export function DatesFace({ w, h, now, finish, ink, hideNames }: Omit<FaceProps,
         <Line size={15} numberOfLines={2} style={{ color: ink.soft, textAlign: 'center', marginBottom: 12 }}>
           A paper, a workshop, a birthday. Tasks with a later date show here too.
         </Line>
-        <DeskButton ink={ink} main icon="plus" title="Add a date" onPress={() => router.push('/desk-setup')} />
+        <DeskButton ink={ink} main icon="plus" title="Add a date" onPress={onSetup} />
       </View>
     );
   }

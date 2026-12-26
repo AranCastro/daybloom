@@ -5,7 +5,7 @@ import { dayBloom } from '@/lib/day-glance';
 import { cardCodes, cleanCard, cleanUrl, contactCode, EXAMPLE_CARD, hasCard, NO_CARD, qrPath } from '@/lib/desk-card';
 import { countdowns, cleanDates } from '@/lib/desk-dates';
 import { faceForHour, monthCells, moveFace, shownFaces } from '@/lib/desk-setup';
-import { CITIES, cityOf, coordText, dayWord, globeView, guessCity, moonAt, nightPath, onGlobe, sunAt, sunDay, sunHeight, timeIn } from '@/lib/earth';
+import { CITIES, cityOf, coordText, dayWord, globeView, homeCity, moonAt, nightPath, onGlobe, sunAt, sunDay, sunHeight, timeIn } from '@/lib/earth';
 import { GLOBE_DAY, GLOBE_NIGHT } from '@/lib/globe-art';
 import { sanitise } from '@/lib/sanitise';
 import { alarmText } from '@/lib/standby';
@@ -71,9 +71,11 @@ describe('cities', () => {
     expect(timeIn(t, 'Nowhere/Here', true)).toBeNull();
   });
   it('guesses home from the time zone, also by its old name', () => {
-    expect(guessCity('Asia/Calcutta').name).toBe('Kochi');
-    expect(guessCity('Europe/Paris').name).toBe('Paris');
-    expect(guessCity('').name).toBe('Kochi');
+    expect(homeCity(null, 'Asia/Calcutta')?.name).toBe('Kochi');
+    expect(homeCity(null, 'Europe/Paris')?.name).toBe('Paris');
+    expect(homeCity('tokyo', 'Europe/Paris')?.name).toBe('Tokyo');
+    // Never another zone's time on the big clock.
+    expect(homeCity(null, 'Europe/Warsaw')).toBeNull();
     expect(coordText(city('sydney'))).toBe('33.87° S, 151.21° E');
   });
 });

@@ -48,7 +48,10 @@ export default function Matrix() {
   const coming = hour >= 18 ? routines.filter((r) => occursOn(r, tomorrow)) : [];
 
   const energy = useAppState((s) => s.energy[today]);
-  const [showAll, setShowAll] = useState(false);
+  // For the day only: tomorrow's energy filters again.
+  const [allOn, setAllOn] = useState<string | null>(null);
+  const showAll = allOn === today;
+  const setShowAll = (v: boolean) => setAllOn(v ? today : null);
   const filtering = !!energy && !showAll;
   const shown = filtering ? fitEnergy(tasks, energy) : tasks;
   const open = tasks.filter((x) => !x.done);

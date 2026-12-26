@@ -93,8 +93,10 @@ function PlaceRow({ x }: { x: PlaceStats }) {
   const mood = x.avg !== null ? moodOf(Math.round(x.avg)) : undefined;
   const pinned = x.place.lat !== undefined;
 
+  const [note, setNote] = useState('');
   async function pin() {
     const here = await currentCoords(true);
+    setNote(here ? '' : 'Location is off or not allowed, so nothing was pinned.');
     if (here) updatePlace(x.place.id, { lat: here.lat, lon: here.lon });
   }
 
@@ -134,6 +136,7 @@ function PlaceRow({ x }: { x: PlaceStats }) {
             </Text>
           </Pressable>
         </View>
+        {!!note && <Text variant="caption">{note}</Text>}
       </View>
       {mood ? <MoodDot mood={mood} size={34} /> : <View style={{ width: 34 }} />}
     </View>

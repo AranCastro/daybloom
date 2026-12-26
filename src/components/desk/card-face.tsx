@@ -1,6 +1,5 @@
 /** Your card on the desk: name, work and a QR code for visitors, students and workshop rooms. */
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -30,7 +29,7 @@ export function CodeCard({ data, size, caption, night }: { data: string; size: n
   );
 }
 
-export function CardFace({ w, h, night, ink }: Pick<FaceProps, 'w' | 'h' | 'night' | 'ink'>) {
+export function CardFace({ w, h, night, ink, onSetup }: Pick<FaceProps, 'w' | 'h' | 'night' | 'ink'> & { onSetup: () => void }) {
   const mine = useAppState((s) => s.settings.deskCard);
   const avatar = useAppState((s) => s.avatar);
   const [at, setAt] = useState(0);
@@ -76,7 +75,7 @@ export function CardFace({ w, h, night, ink }: Pick<FaceProps, 'w' | 'h' | 'nigh
         )}
         {!own && (
           <View style={[styles.links, { justifyContent: align, alignItems: 'center' }]} pointerEvents="box-none">
-            <DeskButton ink={ink} main title="Make your own card" onPress={() => router.push('/desk-setup')} />
+            <DeskButton ink={ink} main title="Make your own card" onPress={onSetup} />
             <Line size={14} style={{ color: ink.soft }}>
               This one is an example
             </Line>

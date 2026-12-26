@@ -24,7 +24,8 @@ export function FocusFace({ w, h, now, night, finish, ink, reward, onCollect, hi
   const preset = active?.preset ?? picked ?? usual;
   const wide = w > h;
   const tall = wide ? h * 0.92 : h * 0.44;
-  const left = active ? remaining(active, now.getTime()) : PRESETS[preset].focus * 60_000;
+  // The clock's minute can lag behind a timer that has only just started.
+  const left = active ? Math.min(active.total, remaining(active, now.getTime())) : PRESETS[preset].focus * 60_000;
   const grow = active ? (active.kind === 'break' ? 1 : 1 - left / active.total) : 0;
   const text = fmtClock(left);
   const room = wide ? w - tall * PLANT_ASPECT - w * 0.1 : w * 0.9;

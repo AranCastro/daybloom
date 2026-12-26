@@ -19,6 +19,7 @@ import { useNow } from '@/hooks/use-now';
 import { driftAt } from '@/lib/desk-clock';
 import { alarmText, dimScreen, nextAlarm } from '@/lib/standby';
 import { useAppState } from '@/lib/store';
+import { refreshWeather } from '@/lib/weather';
 
 export function ScreenSaver() {
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -28,6 +29,11 @@ export function ScreenSaver() {
   const { night } = useNightLook(now, prefs.deskNight);
   useEffect(() => dimScreen(night, true), [night]);
   const ink = night ? NIGHT_INK : INK;
+  // Nothing else fetches the weather while the app is closed; a reading is kept for 30 minutes.
+  const tenth = Math.floor(now.getMinutes() / 10);
+  useEffect(() => {
+    if (prefs.liveWeather) void refreshWeather(false);
+  }, [prefs.liveWeather, tenth]);
   const color = night ? ink.text : FINISH[prefs.deskFinish].color;
   const drift = driftAt(now);
   // Clear of rounded corners and the camera.

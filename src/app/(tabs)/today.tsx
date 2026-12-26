@@ -414,7 +414,8 @@ function FocusTimerCard() {
   }, [ticking]);
   const ready = active?.kind === 'focus' && active.endAt !== null && remaining(active, now) === 0;
 
-  if (!active) return null;
+  // A break whose time is up is simply over.
+  if (!active || (active.kind === 'break' && active.endAt !== null && remaining(active, now) === 0)) return null;
 
   const line = ready
     ? 'Session complete. Your flower is ready to collect.'

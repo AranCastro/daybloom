@@ -23,6 +23,11 @@ dreaming() {
   fi
 }
 
+# Starting a screen saver from here needs a root shell, which the google_apis image allows.
+adb root
+sleep 3
+adb wait-for-device
+
 adb install -r "$APK"
 adb shell settings put system screen_off_timeout 600000
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -38,9 +43,9 @@ alive "opening the desk clock"
 SIZE=$(adb shell dumpsys window displays | grep -o 'cur=[0-9]*x[0-9]*' | head -1 | cut -d= -f2)
 W=${SIZE%x*}
 H=${SIZE#*x}
-for i in 02 03 04 05 06 07 08 09 10; do
+for i in 02 03 04 05 06 07 08 09 10 11 12 13; do
   adb shell input swipe $((W * 85 / 100)) $((H * 12 / 100)) $((W * 15 / 100)) $((H * 12 / 100)) 250
-  sleep 3
+  sleep 4
   shot "$i-clock"
 done
 alive "swiping through the faces"
@@ -49,28 +54,37 @@ alive "swiping through the faces"
 adb shell settings put secure screensaver_enabled 1
 adb shell settings put secure screensaver_components "$DREAM"
 adb shell cmd dreams start-dreaming || adb shell am start -n com.android.systemui/.Somnambulator
-sleep 10
-shot 11-saver-app-open
+sleep 12
+shot 14-saver-app-open
 dreaming "with the app open"
 adb shell cmd dreams stop-dreaming || adb shell input keyevent KEYCODE_WAKEUP
 sleep 4
 alive "the screen saver closed"
-shot 12-after-saver
+shot 15-after-saver
+# The app it covered goes on: swipe back to the time and see its minute change.
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  adb shell input swipe $((W * 15 / 100)) $((H * 12 / 100)) $((W * 85 / 100)) $((H * 12 / 100)) 250
+  sleep 2
+done
+shot 16-clock-after-saver
+sleep 62
+shot 17-clock-a-minute-later
+alive "a minute on the clock after the screen saver"
 
 adb shell am force-stop "$APP"
 sleep 2
 adb shell cmd dreams start-dreaming || adb shell am start -n com.android.systemui/.Somnambulator
 sleep 14
-shot 13-saver-app-closed
+shot 18-saver-app-closed
 dreaming "with the app closed"
 # Its minute must move on: JavaScript timers run without an activity.
 sleep 62
-shot 14-saver-a-minute-later
+shot 19-saver-a-minute-later
 adb shell cmd dreams stop-dreaming || adb shell input keyevent KEYCODE_WAKEUP
 sleep 3
 adb shell am start -W -a android.intent.action.VIEW -d "daybloom://desk-setup" "$APP"
 sleep 8
-shot 15-setup
+shot 20-setup
 alive "opening the app after the screen saver"
 
 adb logcat -d > "$OUT/log.txt"

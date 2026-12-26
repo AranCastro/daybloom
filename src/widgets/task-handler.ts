@@ -19,6 +19,7 @@ import { flowerOf } from '@/lib/flowers';
 import { readItem, writeItem } from '@/lib/kv';
 import { moodOf, MoodValue } from '@/lib/moods';
 import { syncRoutineReminders } from '@/lib/reminders';
+import { syncDailyNow } from '@/lib/routine-sync';
 import { answeredIn, parseInstanceId } from '@/lib/routines';
 import { awardBadges, ensureRoutines, flushState, getState, recordMood, reloadState, setSlotMark, slotMark, TaskWidget, toggleWidgetLock, WIDGET_UNDO_MS, widgetTickTask, widgetUndo } from '@/lib/store';
 import { FLASH_MS, renderFor, setFlash } from '@/widgets/catalogue';
@@ -59,6 +60,7 @@ export async function widgetTaskHandler({ widgetInfo, widgetAction, clickAction,
   reloadState({ silent: true });
   const before = getState().garden.length;
   let routinesChanged = false;
+  let checkedIn = false;
 
   // A task tap comes before the routines move on (below): a widget not redrawn since a routine's next
   // time, or since midnight, still shows the earlier task, and that is the one the tap means.
@@ -96,6 +98,7 @@ export async function widgetTaskHandler({ widgetInfo, widgetAction, clickAction,
     const value = Number(clickActionData?.value) as MoodValue;
     if (moodOf(value)) {
       await recordMood(value);
+      checkedIn = true;
       awardBadges();
       const grew = getState().garden.length > before ? ` · ${flowerOf(getState().garden[0].flower).name} bloomed` : '';
       setFlash(name, `Noted: ${moodOf(value)?.label}${grew}`);
@@ -169,4 +172,5 @@ export async function widgetTaskHandler({ widgetInfo, widgetAction, clickAction,
     await refreshWidgets();
   }
   await reminders;
+  if (checkedIn) await syncDailyNow();
 }

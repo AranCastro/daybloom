@@ -15,15 +15,16 @@ import { useTheme } from '@/hooks/use-theme';
 import { QUADRANTS } from '@/lib/quadrants';
 import { CIRCLE } from '@/lib/circle';
 import { prettyTime } from '@/lib/dates';
-import { cancelFocusAlarm, cancelReminders, scheduleDailyReminder } from '@/lib/reminders';
+import { cancelReminders, scheduleDailyReminder } from '@/lib/reminders';
 import { helpline } from '@/lib/region';
-import { disableLock } from '@/lib/app-lock';
+import { eraseEverything, WIPE_TEXT } from '@/lib/wipe';
+import { sayNotificationsOff } from '@/lib/notify-off';
 import { enableLiveWeather } from '@/lib/weather';
 import { dndSupported, openDndAccess, useDndAccess } from '@/lib/focus-dnd';
 import { deleteSyncCopy, signInForSync, signOutOfSync, syncEnabled, syncNow, useSyncInfo } from '@/lib/device-sync';
 import { SyncPinPrompt } from '@/components/sync-pin';
 import app from '../../app.json';
-import { AppState, resetAll, setLabel, setSettings, update, useAppState } from '@/lib/store';
+import { AppState, setLabel, setSettings, update, useAppState } from '@/lib/store';
 
 const TIMES = [
   { label: '8 AM', value: 8 },
@@ -67,10 +68,7 @@ export default function Settings() {
         // Nothing was scheduled, so do not show the reminder as on.
         update({ reminder: { ...next, enabled: false } });
         if (Platform.OS !== 'web') {
-          Alert.alert('Notifications are off', 'Allow notifications for Daybloom in your phone settings to get the daily reminder.', [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'Open settings', onPress: () => Linking.openSettings().catch(() => {}) },
-          ]);
+          sayNotificationsOff('the daily reminder');
         }
       }
     } else {
@@ -80,20 +78,17 @@ export default function Settings() {
 
   function wipe() {
     const go = () => {
-      cancelReminders();
-      cancelFocusAlarm();
-      disableLock();
-      resetAll();
+      eraseEverything();
       // Close Settings and the tabs beneath it first, so a swipe back from onboarding cannot
       // reveal the old screens.
       if (router.canDismiss()) router.dismissAll();
       router.replace('/onboarding');
     };
     if (Platform.OS === 'web') {
-      if (globalThis.confirm?.('Erase everything? This removes all moods and your buddy from this phone.')) go();
+      if (globalThis.confirm?.(`Erase everything? ${WIPE_TEXT}`)) go();
       return;
     }
-    Alert.alert('Erase everything?', 'This removes all moods and your buddy from this phone. It cannot be undone.', [
+    Alert.alert('Erase everything?', WIPE_TEXT, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Erase', style: 'destructive', onPress: go },
     ]);
@@ -274,6 +269,7 @@ export default function Settings() {
             onValueChange={(enabled) => setReminder({ ...reminder, enabled })}
             trackColor={{ true: t.brand, false: t.line }}
             thumbColor="#fff"
+            accessibilityLabel="Daily reminder"
           />
         </View>
         {reminder.enabled && (
@@ -283,7 +279,7 @@ export default function Settings() {
 
       <Card>
         <Text variant="bodyStrong">Nudge after</Text>
-        <Text variant="small">How many low days in a row before your buddy is asked to call.</Text>
+        <Text variant="small">How many low days in a row before Daybloom offers to message your buddy. You press Send.</Text>
         <Choice
           options={[
             { label: '2 days', value: 2 },

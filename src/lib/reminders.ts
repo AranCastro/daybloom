@@ -131,22 +131,57 @@ async function ensureReady(): Promise<boolean> {
 
 export async function scheduleDailyReminder(hour: number, minute: number): Promise<boolean> {
   if (!(await ensureReady())) return false;
-  await Notifications.cancelScheduledNotificationAsync(DAILY_ID).catch(() => {});
-  await Notifications.scheduleNotificationAsync({
-    identifier: DAILY_ID,
-    content: {
-      title: 'Daybloom',
-      body: `${LINES[new Date().getDate() % LINES.length]} Tap a mood below, or open Daybloom for all five.`,
-      categoryIdentifier: CHECKIN_CATEGORY,
-    },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: CHANNEL },
-  });
+  await syncDailyReminder({ enabled: true, hour, minute }, false);
   return true;
 }
 
 export async function cancelReminders() {
   if (Platform.OS === 'web') return;
-  await Notifications.cancelScheduledNotificationAsync(DAILY_ID).catch(() => {});
+  await syncDailyReminder({ enabled: false, hour: 0, minute: 0 }, false);
+}
+
+const dailyIds = [0, 1, 2, 3, 4, 5, 6].map((d) => `${DAILY_ID}:${d}`);
+let dailyChain: Promise<void> = Promise.resolve();
+
+/**
+ * The daily reminder, as one weekly alarm for each weekday, so it goes on by itself if the app is not opened.
+ * Once the day is checked in, today's is moved to the same weekday next week: nobody is asked twice, and its
+ * buttons cannot replace the answer. The app makes it weekly again the next time it runs.
+ */
+export function syncDailyReminder(r: { enabled: boolean; hour: number; minute: number }, checkedIn: boolean, now: Date = new Date()): Promise<void> {
+  if (Platform.OS === 'web') return Promise.resolve();
+  const job = async () => {
+    // The first id is from before 4.4: one alarm for every day.
+    await Promise.all([DAILY_ID, ...dailyIds].map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
+    if (checkedIn) await Promise.all([DAILY_ID, dailyIds[now.getDay()]].map((id) => Notifications.dismissNotificationAsync(id).catch(() => {})));
+    if (!r.enabled) return;
+    await prepareNotifications();
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    const { WEEKLY, DATE } = Notifications.SchedulableTriggerInputTypes;
+    for (const [day, identifier] of dailyIds.entries()) {
+      const later = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7, r.hour, r.minute);
+      await Notifications.scheduleNotificationAsync({
+        identifier,
+        content: {
+          title: 'Daybloom',
+          body: `${LINES[day % LINES.length]} Tap a mood below, or open Daybloom for all five.`,
+          categoryIdentifier: CHECKIN_CATEGORY,
+        },
+        trigger:
+          checkedIn && day === now.getDay()
+            ? { type: DATE, date: later, channelId: CHANNEL }
+            : { type: WEEKLY, weekday: day + 1, hour: r.hour, minute: r.minute, channelId: CHANNEL },
+      }).catch(() => undefined);
+    }
+  };
+  dailyChain = dailyChain.then(job, job).catch(() => undefined);
+  return dailyChain;
+}
+
+/** Whether a reminder set now would be shown. True on the web, which has none. */
+export async function notificationsOn(): Promise<boolean> {
+  if (Platform.OS === 'web') return true;
+  return (await Notifications.getPermissionsAsync().catch(() => null))?.granted ?? false;
 }
 
 /*

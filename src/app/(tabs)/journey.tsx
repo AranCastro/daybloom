@@ -10,7 +10,7 @@ import { Radius, Shadow } from '@/constants/theme';
 import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
-import { dayKey, shortDate, fromKey } from '@/lib/dates';
+import { prettyDate, dayKey, shortDate, fromKey } from '@/lib/dates';
 import { FLOWERS, flowerOf, GOLDEN_EVERY, RARITY_LABEL } from '@/lib/flowers';
 import { Flower } from '@/components/flower';
 import { GardenBed, SOURCES } from '@/components/garden';
@@ -245,7 +245,13 @@ export default function Journey() {
             const k = dayKey(d);
             const m = moodOf(checkins[k]);
             return (
-              <View key={i} style={styles.cell}>
+              <Pressable
+                key={i}
+                style={styles.cell}
+                disabled={k > today}
+                accessibilityRole="button"
+                accessibilityLabel={`${prettyDate(d)}${m ? `, ${m.label}` : ''}. Open in the calendar`}
+                onPress={() => (tap(), router.push({ pathname: '/calendar', params: { day: k } }))}>
                 {m ? (
                   <MoodDot mood={m} size={34} />
                 ) : (
@@ -255,7 +261,7 @@ export default function Journey() {
                     </Text>
                   </View>
                 )}
-              </View>
+              </Pressable>
             );
           })}
         </View>

@@ -16,6 +16,9 @@ import { confirmThen } from '@/lib/confirm';
 import { quadrantOf } from '@/lib/quadrants';
 import { clearCompleted, moveTask, openTasks, Quadrant, Task, useAppState } from '@/lib/store';
 
+/** Finished tasks shown at a time. */
+const DONE_PAGE = 20;
+
 export default function QuadrantScreen() {
   const t = useTheme();
   const params = useLocalSearchParams<{ q: string }>();
@@ -28,6 +31,7 @@ export default function QuadrantScreen() {
   const [sheet, setSheet] = useState<{ open: boolean; task?: Task | null }>({ open: false });
   const [arranging, setArranging] = useState(false);
   const today = useToday();
+  const [doneShown, setDoneShown] = useState(DONE_PAGE);
 
   const open = openTasks(tasks, q);
   const done = tasks.filter((x) => x.quadrant === q && x.done).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
@@ -93,9 +97,10 @@ export default function QuadrantScreen() {
               </Text>
             </Pressable>
           </View>
-          {done.slice(0, 20).map((task) => (
+          {done.slice(0, doneShown).map((task) => (
             <TaskRow key={task.id} task={task} today={today} onOpen={onOpen} />
           ))}
+          {done.length > doneShown && <Button title={`Show ${Math.min(DONE_PAGE, done.length - doneShown)} more`} kind="quiet" onPress={() => setDoneShown((n) => n + DONE_PAGE)} />}
         </Card>
       )}
 

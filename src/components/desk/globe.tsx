@@ -21,7 +21,7 @@ const DUSK = (() => {
   });
 })();
 
-type Props = { size: number; t: number; centre: number; home: City; cities: City[]; pin: string; dim?: boolean };
+type Props = { size: number; t: number; centre: number; home: City | null; cities: City[]; pin: string; dim?: boolean };
 
 export function Globe({ size, t, centre, home, cities, pin, dim }: Props) {
   const view = globeView(centre);
@@ -31,13 +31,13 @@ export function Globe({ size, t, centre, home, cities, pin, dim }: Props) {
     const p = onGlobe(x, view);
     return p.z > 0.05 ? { x: c + p.x * r, y: c - p.y * r } : null;
   };
-  const at = spot(home);
+  const at = home && spot(home);
   const layers = DUSK.flatMap(([low, share], i) => {
     const d = nightPath(t, view, low, r, c, c);
     return d ? [{ id: `night${i}`, d, share }] : [];
   });
   return (
-    <View style={{ width: size, height: size, opacity: dim ? 0.75 : 1 }} accessible accessibilityRole="image" accessibilityLabel={`The Earth now, day and night, seen from above ${home.name}`}>
+    <View style={{ width: size, height: size, opacity: dim ? 0.75 : 1 }} accessible accessibilityRole="image" accessibilityLabel={`The Earth now, day and night${home ? `, seen from above ${home.name}` : ''}`}>
       <Image source={GLOBE_DAY[view]} style={{ width: size, height: size }} fadeDuration={0} accessible={false} />
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Defs>

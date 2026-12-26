@@ -2,6 +2,7 @@
  * Breathe: an orb grows on the in-breath and shrinks on the out-breath, with a ring that
  * fills over the whole session. Three rhythms; about one minute each.
  */
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -127,6 +128,15 @@ export default function Breathe() {
     }, 1000);
     return () => clearInterval(id);
   }, [running, total, appActive]);
+
+  // The screen stays on for the minute it takes: turning off would pause the breathing.
+  useEffect(() => {
+    if (!running) return;
+    activateKeepAwakeAsync('breathe').catch(() => {});
+    return () => {
+      deactivateKeepAwake('breathe').catch(() => {});
+    };
+  }, [running]);
 
   // At the start of each phase, animate the orb and pulse the glow.
   const phaseKey = running && where.isStart ? `${tick}` : null;

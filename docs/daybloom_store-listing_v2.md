@@ -41,7 +41,7 @@ YOUR CIRCLE AND A GENTLE NUDGE
 Sort the people you trust by how close they are and how you like to reach them. On a low day Daybloom suggests one person to call and one to message. After a few low days in a row, one tap prepares a message to your chosen buddy on SMS or WhatsApp; you press Send.
 
 A DESK CLOCK WORTH KEEPING ON
-Stand the phone on its side and it becomes a clock: a dual screen, the Earth with day and night as they are now, world clocks, a timer for talks and classes, a countdown to what is coming, or your own card with a QR code. It can also be your phone's screen saver.
+Stand the phone on its side and it becomes a clock: a dual screen, the Earth with day and night as they are now, world clocks, a timer for talks and classes, a countdown to what is coming, your photos, or your own card with a QR code. At night it turns red, dims in a dark room and can play sleep sounds that stop by themselves. It can also be your phone's screen saver.
 
 BREATHE, AND SMALL JOYS
 A minute of paced breathing when the day is heavy. A jar of good days that hands your own words back on a heavy day. Thottam, where you arrange your flowers into a Poo Kolam for Onam, Diwali or Pongal. Send a flower card to someone on WhatsApp.

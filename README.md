@@ -39,8 +39,10 @@ weather following the phone, and Thottam now says Poo Kolam.
     out. New ones: **Dual screen** (two halves, each swiped up or down through dial, digits, month, sun and moon,
     weather, tasks and streak), **Earth** (the globe with day and night as they are now, sunrise and sunset, up to four
     world clocks), **Talk timer** (talk, class break or stopwatch; the whole screen changes colour near the end),
-    **Countdown** (days left to dates and later tasks) and **My card** (name and QR codes for a website, ORCID or
-    contact). *Follow the day* changes the face as the hours pass. The next alarm shows at night.
+    **Countdown** (days left to dates and later tasks), **Photos** (your own pictures) and **My card** (name and QR
+    codes for a website, ORCID or contact). *Follow the day* changes the face as the hours pass. The next alarm shows at night, sleep sounds fade out by themselves, and in a dark
+    room the clock turns red and dims below the phone's own lowest brightness. The weather panel shows the day's range
+    and when to take an umbrella.
   - *Screen saver* (`modules/daybloom-standby`, `src/components/desk/screen-saver.tsx`): the clock can start by itself
     while the phone charges. It never shows names or tasks.
   - *Earth:* positions are worked out on the phone from the date (`src/lib/earth.ts`, WGS 84, EPSG:4326); the surface is
@@ -52,6 +54,11 @@ weather following the phone, and Thottam now says Poo Kolam.
   - *Fixes from an audit* (`__tests__/v44-fixes.test.ts`): a reminder put off to tomorrow is set even with the app
     closed; a timed task ticked on a widget is no longer reminded about; "tonight at 7" is 7 pm; a routine's new time
     keeps its days; the Backup card no longer promises Android's own backup, which is off.
+  - *A second audit* (`__tests__/v45-clock.test.ts`, `__tests__/v46-routines.test.ts`): a sync could bring an earlier
+    time of a routine back beside the current one, and count a finished one twice; both are put right. Routines keep
+    their steps and their place in a quadrant. "Not done" and "Skip today" can be taken back for a few seconds. The
+    daily reminder stays quiet on a day already checked in. The calendar lists routines on coming days. "Erase all
+    data" and "Forgot PIN" remove the same things, pictures included. A new phone can start from a backup.
   - *Phone check* (`.github/workflows/phone-check.yml`): each push to a `claude/` branch opens the clock and the screen
     saver on an Android emulator and fails if anything crashes.
 - **4.3: quick add, search, task times, and a faster, safer app.**

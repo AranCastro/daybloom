@@ -1,20 +1,50 @@
 package online.draran.daybloom.standby
 
+import android.app.Activity
+import android.app.Application
+import android.os.Bundle
 import android.service.dreams.DreamService
 import android.util.Log
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
 import com.facebook.react.interfaces.fabric.ReactSurface
+import com.facebook.react.modules.core.DefaultHardwareBackBtnHandler
 import java.lang.ref.WeakReference
 
 /**
  * Daybloom's clock as the phone's screen saver. It draws the "DaybloomStandby" component
  * (src/components/desk/screen-saver.tsx) without an activity, so it also runs with the app closed.
  * It is not interactive: any touch puts it away, and nothing in the app can be reached from it.
+ *
+ * React Native has one state for the whole app, resumed or paused, and stops JavaScript timers while
+ * paused. The screen saver resumes it for itself and hands it back at the end: paused, or resumed
+ * with the app's own activity if that came to the front meanwhile (since Android 14 it does so
+ * before the screen saver is told to stop).
  */
 class StandbyDreamService : DreamService() {
   private var host: ReactHost? = null
   private var surface: ReactSurface? = null
+  private var resumed = false
+
+  private var front: WeakReference<Activity>? = null
+  private val activities = object : Application.ActivityLifecycleCallbacks {
+    override fun onActivityResumed(activity: Activity) {
+      if (activity is DefaultHardwareBackBtnHandler) front = WeakReference(activity)
+    }
+    override fun onActivityPaused(activity: Activity) {
+      if (front?.get() === activity) front = null
+    }
+    override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
+    override fun onActivityStarted(activity: Activity) = Unit
+    override fun onActivityStopped(activity: Activity) = Unit
+    override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
+    override fun onActivityDestroyed(activity: Activity) = Unit
+  }
+
+  override fun onCreate() {
+    super.onCreate()
+    application.registerActivityLifecycleCallbacks(activities)
+  }
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
@@ -37,14 +67,15 @@ class StandbyDreamService : DreamService() {
 
   override fun onDreamingStarted() {
     super.onDreamingStarted()
-    // JavaScript timers stand still until the host is resumed; there is no activity to do it here.
-    host?.onHostResume(null)
+    val react = host ?: return
+    // Set first: the app lock asks for it when the app seems to become active (src/lib/app-lock.ts).
+    dreaming = true
+    resumed = true
+    react.onHostResume(null)
   }
 
   override fun onDreamingStopped() {
-    val react = host
-    // If the app itself has come to the front meanwhile, it is the one in charge.
-    if (react != null && react.currentReactContext?.currentActivity == null) react.onHostPause()
+    handBack()
     super.onDreamingStopped()
   }
 
@@ -53,16 +84,37 @@ class StandbyDreamService : DreamService() {
     dim(window, on)
   }
 
+  /** Before Android 14 this comes ahead of onDreamingStopped, so the host is kept until handBack. */
   override fun onDetachedFromWindow() {
     if (current?.get() === this) current = null
     surface?.stop()
     surface = null
-    host = null
     super.onDetachedFromWindow()
+  }
+
+  override fun onDestroy() {
+    handBack()
+    host = null
+    application.unregisterActivityLifecycleCallbacks(activities)
+    super.onDestroy()
+  }
+
+  private fun handBack() {
+    if (!resumed) return
+    resumed = false
+    dreaming = false
+    val react = host ?: return
+    react.onHostPause()
+    val activity = front?.get() ?: return
+    react.onHostResume(activity, activity as? DefaultHardwareBackBtnHandler)
   }
 
   companion object {
     /** The one on the screen, for the module's dim(). */
     @Volatile var current: WeakReference<StandbyDreamService>? = null
+
+    /** Whether React Native is resumed for the screen saver and not for the app. */
+    @Volatile var dreaming = false
+      private set
   }
 }

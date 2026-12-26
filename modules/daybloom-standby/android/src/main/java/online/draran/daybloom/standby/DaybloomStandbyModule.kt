@@ -26,6 +26,9 @@ class DaybloomStandbyModule : Module() {
     OnStopObserving("onRoomLight") { light.stop() }
     OnDestroy { light.stop() }
 
+    /** True while the screen saver runs: the app then looks active, although nobody has opened it. */
+    Function("isDreaming") { StandbyDreamService.dreaming }
+
     /** Turns the screen down for the night, or gives it back to the phone. For this window only; no permission needed. */
     Function("dim") { on: Boolean, saver: Boolean ->
       if (saver) {

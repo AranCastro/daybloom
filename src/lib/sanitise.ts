@@ -10,7 +10,7 @@ import { cleanCard } from '@/lib/desk-card';
 import { cleanDates } from '@/lib/desk-dates';
 import { DESK_FACES, DESK_FINISHES, DESK_PANELS } from '@/lib/desk-faces';
 import { isCity, MAX_CITIES } from '@/lib/earth';
-import { cleanTime, MAX_EVERY, MAX_PAST, MAX_TIMES, MIN_EVERY, type PastSchedule, type Routine } from '@/lib/routines';
+import { cleanTime, MAX_EVERY, MAX_PAST, MAX_STEPS, MAX_TIMES, MIN_EVERY, type PastSchedule, type Routine } from '@/lib/routines';
 
 type Obj = Record<string, unknown>;
 
@@ -117,7 +117,8 @@ function routine(v: unknown): Routine | undefined {
     createdAt: isNum(v.createdAt) ? v.createdAt : 0,
     ...(v.kind === 'weekly' ? { weekdays } : {}),
     ...(v.kind === 'interval' ? { every: clampInt(v.every, MIN_EVERY, MAX_EVERY) ?? MIN_EVERY } : {}),
-    ...pick(v, { effort: (x) => oneOf(x, EFFORTS) }),
+    ...pick(v, { effort: (x) => oneOf(x, EFFORTS), order: isNum }),
+    ...(Array.isArray(v.steps) && v.steps.some(isStr) ? { steps: v.steps.filter(isStr).slice(0, MAX_STEPS) } : {}),
     ...(Array.isArray(v.past) ? { past: list(v.past, pastSchedule)?.slice(-MAX_PAST) } : {}),
   };
 }

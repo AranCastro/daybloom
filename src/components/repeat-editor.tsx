@@ -11,14 +11,15 @@ import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   DEFAULT_TIMES,
-  fromMinutes,
+  moveTime,
+  STEP,
+  withCount,
   MAX_EVERY,
   MIN_EVERY,
   REPEAT_CHOICES,
   repeatLabel,
   RepeatKind,
   timeLabel,
-  toMinutes,
   WEEKDAY_LETTERS,
 } from '@/lib/routines';
 
@@ -33,9 +34,6 @@ export type RepeatDraft = {
 export function defaultRepeat(today: Date): RepeatDraft {
   return { kind: 'once', weekdays: [today.getDay()], every: 3, times: [...DEFAULT_TIMES[1]], remind: true };
 }
-
-/** Half-hour steps for the time of each reminder. */
-export const STEP = 30;
 
 export function RepeatEditor({ value, onChange }: { value: RepeatDraft; onChange: (v: RepeatDraft) => void }) {
   const t = useTheme();
@@ -112,7 +110,7 @@ export function RepeatEditor({ value, onChange }: { value: RepeatDraft; onChange
               return (
                 <Pressable
                   key={n}
-                  onPress={() => (tap(), set({ times: [...DEFAULT_TIMES[n]] }))}
+                  onPress={() => (tap(), on || set({ times: withCount(value.times, n) }))}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
                   style={chip(on)}>
@@ -127,8 +125,8 @@ export function RepeatEditor({ value, onChange }: { value: RepeatDraft; onChange
             <Stepper
               key={i}
               label={timeLabel(time)}
-              onMinus={() => set({ times: value.times.map((x, j) => (j === i ? fromMinutes(toMinutes(x) - STEP) : x)) })}
-              onPlus={() => set({ times: value.times.map((x, j) => (j === i ? fromMinutes(toMinutes(x) + STEP) : x)) })}
+              onMinus={(by) => set({ times: moveTime(value.times, i, -by) })}
+              onPlus={(by) => set({ times: moveTime(value.times, i, by) })}
             />
           ))}
 
@@ -166,8 +164,9 @@ export function Stepper({
   plusOff,
 }: {
   label: string;
-  onMinus: () => void;
-  onPlus: () => void;
+  /** Called with the minutes to move: STEP, or an hour when held. */
+  onMinus: (by: number) => void;
+  onPlus: (by: number) => void;
   minusOff?: boolean;
   plusOff?: boolean;
 }) {
@@ -175,13 +174,13 @@ export function Stepper({
   const btn = (off?: boolean) => [styles.step, { borderColor: t.line, opacity: off ? 0.35 : 1 }];
   return (
     <View style={styles.stepper}>
-      <Pressable onPress={() => (tap(), onMinus())} disabled={minusOff} accessibilityRole="button" accessibilityLabel={`Earlier or fewer: ${label}`} style={btn(minusOff)}>
+      <Pressable onPress={() => (tap(), onMinus(STEP))} onLongPress={() => (tap('medium'), onMinus(60))} disabled={minusOff} accessibilityRole="button" accessibilityLabel={`Earlier or fewer: ${label}`} style={btn(minusOff)}>
         <Text variant="bodyStrong">−</Text>
       </Pressable>
       <Text variant="bodySm" strong color="text" center style={{ flex: 1 }}>
         {label}
       </Text>
-      <Pressable onPress={() => (tap(), onPlus())} disabled={plusOff} accessibilityRole="button" accessibilityLabel={`Later or more: ${label}`} style={btn(plusOff)}>
+      <Pressable onPress={() => (tap(), onPlus(STEP))} onLongPress={() => (tap('medium'), onPlus(60))} disabled={plusOff} accessibilityRole="button" accessibilityLabel={`Later or more: ${label}`} style={btn(plusOff)}>
         <Text variant="bodyStrong">+</Text>
       </Pressable>
     </View>

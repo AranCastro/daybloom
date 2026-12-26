@@ -7,10 +7,11 @@ export type DayGlance = { done: number; total: number; minutes: number; blooms: 
 
 /**
  * Tasks of the day: finished today, plus the open ones that ask for today (due today or late, or in
- * Do first), so the ring fills as they are ticked off. Undated tasks elsewhere are not counted.
+ * Do first), so the ring fills as they are ticked off. `cleared`: finished today and since taken off the list
+ * (a routine's earlier time, "Clear completed"). Undated tasks elsewhere are not counted.
  */
-export function dayGlance(tasks: Task[], sessions: FocusSession[], garden: Bloom[], today: string): DayGlance {
-  const done = tasks.filter((x) => x.done && x.doneAt && dayKey(new Date(x.doneAt)) === today).length;
+export function dayGlance(tasks: Task[], sessions: FocusSession[], garden: Bloom[], today: string, cleared = 0): DayGlance {
+  const done = tasks.filter((x) => x.done && x.doneAt && dayKey(new Date(x.doneAt)) === today).length + cleared;
   const open = tasks.filter((x) => !x.done && (x.due ? x.due <= today : x.quadrant === 1)).length;
   return {
     done,

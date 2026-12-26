@@ -17,7 +17,7 @@ import { longDate } from '@/lib/desk-clock';
 import { MAX_DATES } from '@/lib/desk-dates';
 import { addPhotos, MAX_PHOTOS, removePhoto, useDeskPhotos } from '@/lib/desk-photos';
 import { FACE_INFO, moveFace, orderedFaces } from '@/lib/desk-setup';
-import { CITIES, City, cityOf, guessCity, MAX_CITIES } from '@/lib/earth';
+import { CITIES, City, cityOf, homeCity, MAX_CITIES } from '@/lib/earth';
 import { openScreenSaverSettings, screenSaverSupported } from '@/lib/standby';
 import { DESK_PANELS, DeskFace, DeskPanel, newId, setSettings, useAppState } from '@/lib/store';
 
@@ -122,7 +122,7 @@ function Cities() {
   const chosen = useAppState((s) => s.settings.deskCity);
   const picked = useAppState((s) => s.settings.deskCities);
   const [asking, setAsking] = useState<'home' | 'more' | null>(null);
-  const home = cityOf(chosen ?? '') ?? guessCity();
+  const home = homeCity(chosen);
   const cities = picked.flatMap((id) => cityOf(id) ?? []);
   const pick = (c: City) => {
     if (asking === 'home') setSettings({ deskCity: c.id });
@@ -132,8 +132,8 @@ function Cities() {
   return (
     <Card>
       <Text variant="heading">Earth</Text>
-      <Row icon="pin" title={home.name} detail="Your city, for sunrise and sunset. Worked out on the phone, without your location." onPress={() => setAsking(asking === 'home' ? null : 'home')} right={<Text variant="bodyStrong" color="accentText">Change</Text>} />
-      {asking === 'home' && <CitySearch skip={[home.id]} onPick={pick} />}
+      <Row icon="pin" title={home?.name ?? 'Your city'} detail="Your city, for sunrise and sunset. Worked out on the phone, without your location." onPress={() => setAsking(asking === 'home' ? null : 'home')} right={<Text variant="bodyStrong" color="accentText">{home ? 'Change' : 'Choose'}</Text>} />
+      {asking === 'home' && <CitySearch skip={home ? [home.id] : []} onPick={pick} />}
       <Divider />
       <Text variant="label">World clocks</Text>
       <View style={styles.wrap}>
@@ -142,7 +142,7 @@ function Cities() {
         ))}
         {cities.length < MAX_CITIES && <Pill title="Add a city" add on={asking === 'more'} onPress={() => setAsking(asking === 'more' ? null : 'more')} />}
       </View>
-      {asking === 'more' && <CitySearch skip={[home.id, ...picked]} onPick={pick} />}
+      {asking === 'more' && <CitySearch skip={home ? [home.id, ...picked] : picked} onPick={pick} />}
     </Card>
   );
 }

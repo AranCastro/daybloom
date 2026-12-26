@@ -19,6 +19,8 @@
  *   daily reminder time (its alarm is on that phone), the timer running right now, and a profile
  *   photo (the file lives on that phone).
  */
+import { dayKey } from '@/lib/dates';
+import { instanceId, parseMade } from '@/lib/routines';
 import type { AppState } from '@/lib/store';
 
 /** Lists whose items carry an `id`; deletions in them are remembered for sync. */
@@ -262,6 +264,17 @@ export function mergeStates(local: AppState, remote: AppState, now = Date.now(),
     if (v) routineMade[rid] = v;
   }
 
+  // A routine shows one task. Its earlier ones are tidied away on each phone as upkeep, with no deletion
+  // recorded, so the copy on Drive must not bring them back (or count a finished one again).
+  const today = dayKey(new Date(now));
+  const here = new Set((local.tasks ?? []).map((t) => t.id));
+  lists.tasks = lists.tasks.filter((t) => {
+    if (!t.routineId || !t.due) return true;
+    if (t.due !== today && !here.has(t.id)) return false;
+    const made = parseMade(routineMade[t.routineId]);
+    return !made || made.slot < 0 || t.id === instanceId(t.routineId, made.day, made.slot);
+  });
+
   const fields = {} as Pick<AppState, (typeof FIELDS)[number]>;
   for (const key of FIELDS) {
     (fields as Record<string, unknown>)[key] = pick(key, opts.preferRemote) === 'L' ? local[key] : remote[key];
@@ -280,7 +293,8 @@ export function mergeStates(local: AppState, remote: AppState, now = Date.now(),
   const byAt = new Map<number, AppState['focus']['sessions'][number]>();
   for (const f of [...older.focus.sessions, ...newer.focus.sessions]) if (f.at >= cutoff) byAt.set(f.at, f);
   const allSessions = [...byAt.values()].sort((a, b) => b.at - a.at);
-  const sessions = allSessions.slice(0, SESSIONS_MAX).sort((a, b) => a.at - b.at);
+  // Newest first, as the app keeps them.
+  const sessions = allSessions.slice(0, SESSIONS_MAX);
   days.clearedFocus = fold(days.clearedFocus, allSessions.slice(SESSIONS_MAX));
 
   const badges: Record<string, number> = { ...newer.badges };

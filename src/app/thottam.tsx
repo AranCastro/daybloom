@@ -146,7 +146,7 @@ export default function Thottam() {
           {FESTIVALS.map((f) => {
             const on = f.id === festival;
             return (
-              <Pressable key={f.id} onPress={() => (tap(), setFestival(f.id))} style={[styles.chip, { borderColor: on ? t.brand : t.line, backgroundColor: on ? t.brand : t.surface }]}>
+              <Pressable key={f.id} onPress={() => (tap(), setFestival(f.id))} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.chip, { borderColor: on ? t.brand : t.line, backgroundColor: on ? t.brand : t.surface }]}>
                 <Text variant="small" strong style={{ color: on ? t.brandText : t.text }}>
                   {f.label}
                 </Text>
@@ -164,7 +164,7 @@ export default function Thottam() {
             const on = i === sel;
             const f = flowerOf(i === -1 ? center : rings[i].flower);
             return (
-              <Pressable key={i} onPress={() => (tap(), setSel(i))} style={[styles.ringChip, { borderColor: on ? t.brand : t.line, backgroundColor: on ? t.surfaceAlt : t.surface }]}>
+              <Pressable key={i} onPress={() => (tap(), setSel(i))} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.ringChip, { borderColor: on ? t.brand : t.line, backgroundColor: on ? t.surfaceAlt : t.surface }]}>
                 <View style={[styles.swatch, { backgroundColor: f.petal }]} />
                 <Text variant="small" strong color="text">
                   {i === -1 ? 'Centre' : `Ring ${i + 1}`}
@@ -173,12 +173,12 @@ export default function Thottam() {
             );
           })}
           {rings.length < MAX_RINGS && (
-            <Pressable onPress={addRing} accessibilityLabel="Add a ring" style={[styles.ringChip, { borderColor: t.line, backgroundColor: t.surfaceAlt }]}>
+            <Pressable onPress={addRing} accessibilityRole="button" accessibilityLabel="Add a ring" style={[styles.ringChip, { borderColor: t.line, backgroundColor: t.surfaceAlt }]}>
               <Icon name="plus" color={t.text} size={16} />
             </Pressable>
           )}
           {rings.length > 1 && (
-            <Pressable onPress={removeRing} accessibilityLabel="Remove the outer ring" style={[styles.ringChip, { borderColor: t.line, backgroundColor: t.surfaceAlt }]}>
+            <Pressable onPress={removeRing} accessibilityRole="button" accessibilityLabel="Remove the outer ring" style={[styles.ringChip, { borderColor: t.line, backgroundColor: t.surfaceAlt }]}>
               <Text variant="bodyStrong">−</Text>
             </Pressable>
           )}
@@ -207,7 +207,7 @@ export default function Thottam() {
               {PATTERNS.map((p) => {
                 const on = rings[sel]?.pattern === p.id;
                 return (
-                  <Pressable key={p.id} onPress={() => setPattern(p.id)} style={[styles.chip, { borderColor: on ? t.brand : t.line, backgroundColor: on ? t.brand : t.surface }]}>
+                  <Pressable key={p.id} onPress={() => setPattern(p.id)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.chip, { borderColor: on ? t.brand : t.line, backgroundColor: on ? t.brand : t.surface }]}>
                     <Text variant="small" strong style={{ color: on ? t.brandText : t.text }}>
                       {p.label}
                     </Text>

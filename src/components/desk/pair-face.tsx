@@ -11,7 +11,7 @@ import { streakInfo } from '@/lib/badges';
 import { dayKey } from '@/lib/dates';
 import { clockDigits, deskTasks, longDate, monthName, spokenTime } from '@/lib/desk-clock';
 import { countdowns } from '@/lib/desk-dates';
-import { cityOf, guessCity, moonAt, sunDay, timeIn } from '@/lib/earth';
+import { homeCity, moonAt, sunDay, timeIn } from '@/lib/earth';
 import { monthCells } from '@/lib/desk-setup';
 import { clockText } from '@/lib/routines';
 import { DESK_PANELS, DeskPanel, setSettings, useAppState } from '@/lib/store';
@@ -157,7 +157,8 @@ function Month({ s, now, ink, color }: Half) {
   const tasks = useAppState((x) => x.tasks);
   const marked = new Set(countdowns(dates, tasks, dayKey(now)).map((x) => x.day));
   const { names, cells } = monthCells(now, start);
-  const cell = s / 7;
+  // Whole numbers: seven sevenths can add up to a hair more than the width, and the last day would wrap.
+  const cell = Math.floor(s / 7);
   const row = Math.min(cell, (s * 0.8) / (cells.length / 7 + 1));
   const size = Math.max(11, Math.min(cell, row) * 0.46);
   return (
@@ -197,14 +198,14 @@ function Month({ s, now, ink, color }: Half) {
 /** The sun on its way from rise to set, and tonight's moon. */
 function SkyArc({ s, now, h24, ink, color, night }: Half) {
   const chosen = useAppState((x) => x.settings.deskCity);
-  const home = cityOf(chosen ?? '') ?? guessCity();
+  const home = homeCity(chosen);
   const t = now.getTime();
-  const sun = sunDay(home, t);
+  const sun = home && sunDay(home, t);
   const moon = moonAt(t);
-  const gone = sun.rise !== null && sun.set !== null ? (t - sun.rise) / (sun.set - sun.rise) : sun.light ? 0.5 : -1;
+  const gone = !sun ? -1 : sun.rise !== null && sun.set !== null ? (t - sun.rise) / (sun.set - sun.rise) : sun.light ? 0.5 : -1;
   const up = gone >= 0 && gone <= 1;
   const a = Math.PI * (1 - gone);
-  const say = (ms: number | null) => (ms === null ? '' : (timeIn(ms, home.tz, h24) ?? ''));
+  const say = (ms: number | null) => (ms === null || !home ? '' : (timeIn(ms, home.tz, h24) ?? ''));
   return (
     <View style={[styles.centre, { width: s }]}>
       <Svg width={s} height={s * 0.5} viewBox="0 0 200 100">
@@ -215,10 +216,10 @@ function SkyArc({ s, now, h24, ink, color, night }: Half) {
       </Svg>
       <View style={styles.ends}>
         <Line size={Math.max(14, s * 0.056)} strong style={{ color: ink.text }}>
-          {say(sun.rise)}
+          {say(sun?.rise ?? null)}
         </Line>
         <Line size={Math.max(14, s * 0.056)} strong style={{ color: ink.text }}>
-          {say(sun.set)}
+          {say(sun?.set ?? null)}
         </Line>
       </View>
       <View style={[styles.row, { gap: s * 0.05, marginTop: s * 0.045 }]}>
@@ -231,7 +232,7 @@ function SkyArc({ s, now, h24, ink, color, night }: Half) {
             {`${Math.round(moon.lit * 100)}% lit`}
           </Line>
           <Line size={Math.max(13, s * 0.05)} style={{ color: ink.soft }}>
-            {`${Math.floor(sun.light / 60)} h ${sun.light % 60} min of day in ${home.name}`}
+            {sun && home ? `${Math.floor(sun.light / 60)} h ${sun.light % 60} min of day in ${home.name}` : 'Choose your city for the sun'}
           </Line>
         </View>
       </View>
@@ -256,9 +257,12 @@ function MoonDisc({ size, phase, dim }: { size: number; phase: number; dim: bool
 }
 
 const SKY_WORD: Record<Sky, string> = { clear: 'Clear', cloudy: 'Cloudy', fog: 'Fog', drizzle: 'Drizzle', rain: 'Rain', storm: 'Thunder' };
-function WeatherPanel({ s, ink, night, color }: Half) {
+const STALE_MS = 3 * 3_600_000;
+function WeatherPanel({ s, now, ink, night, color }: Half) {
   const on = useAppState((x) => x.settings.liveWeather);
-  const weather = useWeather(on);
+  const latest = useWeather(on);
+  // An old reading says nothing about now; the clock may have stood for days without a connection.
+  const weather = latest && now.getTime() - latest.at < STALE_MS ? latest : null;
   if (!weather) {
     return (
       <View style={[styles.centre, { width: s, gap: 6 }]}>

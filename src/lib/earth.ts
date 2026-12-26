@@ -100,11 +100,11 @@ export const isCity = (id: unknown): id is string => typeof id === 'string' && B
 /** Clocks beside the home city's. */
 export const MAX_CITIES = 4;
 
-/** The first listed city in the phone's own time zone; Kochi if none is. */
-export function guessCity(zone = phoneZone()): City {
+/** The city chosen in the settings, or the first listed one in the phone's own time zone. Null if none is: never a guess from another zone. */
+export function homeCity(chosen: string | null, zone = phoneZone()): City | null {
   // India's zone still answers to its old name on some phones.
   const tz = zone === 'Asia/Calcutta' ? IST : zone;
-  return CITIES.find((x) => x.tz === tz) ?? CITIES[0];
+  return cityOf(chosen ?? '') ?? CITIES.find((x) => x.tz === tz) ?? null;
 }
 function phoneZone(): string {
   try {

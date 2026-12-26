@@ -28,6 +28,10 @@ export type Routine = {
   /** A quiet notification at each time. */
   remind: boolean;
   createdAt: number;
+  /** Smaller steps, copied unticked to each new task. */
+  steps?: string[];
+  /** Its place in the quadrant once arranged by hand, passed on to each new task. */
+  order?: number;
   /** Earlier schedules, oldest first, so past days are judged by the schedule that applied then. */
   past?: PastSchedule[];
 };
@@ -46,6 +50,7 @@ export function scheduleOn(r: Routine, day: string): Schedule {
 }
 
 export const MAX_TIMES = 3;
+export const MAX_STEPS = 20;
 export const MIN_EVERY = 2;
 export const MAX_EVERY = 30;
 
@@ -108,6 +113,22 @@ export function cleanTime(v: unknown): string | undefined {
 export function normaliseTimes(times: string[]): string[] {
   const clean = [...new Set(times.map(cleanTime).filter((t): t is string => !!t))].sort();
   return clean.length ? clean.slice(0, MAX_TIMES) : ['08:00'];
+}
+
+/** Steps for the time of a reminder, in minutes; holding the button moves an hour. */
+export const STEP = 15;
+
+/** `times` with one moved. It passes over the others: two equal times would become one. */
+export function moveTime(times: string[], i: number, by: number): string[] {
+  let next = toMinutes(times[i]) + by;
+  while (times.some((x, j) => j !== i && x === fromMinutes(next))) next += Math.sign(by) * STEP;
+  return times.map((x, j) => (j === i ? fromMinutes(next) : x));
+}
+
+/** `n` times a day, keeping the ones already set. */
+export function withCount(times: string[], n: 1 | 2 | 3): string[] {
+  const more = [...DEFAULT_TIMES[n], ...DEFAULT_TIMES[3], '10:00', '16:00'].filter((x) => !times.includes(x));
+  return [...new Set([...times, ...more])].slice(0, n);
 }
 
 /** A friendly name for a time: "8:00 am · Morning". */
