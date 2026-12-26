@@ -83,7 +83,6 @@ export function ResultPanel({
   value,
   unit,
   line,
-  color,
   stats,
   onAgain,
   onDone,
@@ -93,7 +92,6 @@ export function ResultPanel({
   value: string;
   unit?: string;
   line?: string;
-  color: string;
   stats?: Stat[];
   onAgain: () => void;
   onDone: () => void;

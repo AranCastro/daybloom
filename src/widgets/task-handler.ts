@@ -77,8 +77,8 @@ export async function widgetTaskHandler({ widgetInfo, widgetAction, clickAction,
     } else {
       const changed = widgetTickTask(widget, id, click === 'TASK_DONE' ? 'done' : 'toggle');
       const task = getState().tasks.find((t) => t.id === id);
-      // A routine task ticked here must not be reminded about any more.
-      if (changed && task?.routineId) routinesChanged = true;
+      // A routine task, or a task with a time, ticked here must not be reminded about any more.
+      if (changed && (task?.routineId || task?.at)) routinesChanged = true;
       const b = getState().garden[0];
       const grew = getState().garden.length - before;
       const bloomed = grew > 1 ? ` · ${grew} flowers bloomed` : grew === 1 && b ? ` · ${flowerOf(b.flower).name} bloomed` : '';
@@ -149,7 +149,7 @@ export async function widgetTaskHandler({ widgetInfo, widgetAction, clickAction,
   if (tree) renderWidget(tree);
 
   // Rescheduling reminders can take a few seconds: it runs while the widgets redraw, and is awaited at the end.
-  const reminders = routinesChanged && getState().routines.length ? syncRoutineReminders(getState().routines, getState().tasks, false, new Date(), answeredIn(getState())) : null;
+  const reminders = routinesChanged ? syncRoutineReminders(getState().routines, getState().tasks, false, new Date(), answeredIn(getState())) : null;
 
   // A tap on one widget changes what the others show (streak, garden, tasks), and so do a routine's
   // next time and a new day. Other copies of the widget just drawn are redrawn too.

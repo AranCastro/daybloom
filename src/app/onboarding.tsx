@@ -16,7 +16,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { prettyTime } from '@/lib/dates';
 import { MOODS } from '@/lib/moods';
 import { scheduleDailyReminder } from '@/lib/reminders';
-import { addPerson, getState, setBuddy, update } from '@/lib/store';
+import { addPerson, editPerson, getState, setBuddy, update } from '@/lib/store';
 import { canPickContacts, pickContact } from '@/lib/pick-contact';
 
 const STEPS = 5;
@@ -27,6 +27,8 @@ export default function Onboarding() {
   const [name, setName] = useState(getState().name);
   const [buddyName, setBuddyName] = useState('');
   const [buddyPhone, setBuddyPhone] = useState('');
+  /** The person already added, after going back a step. */
+  const [buddyId, setBuddyId] = useState<string | null>(null);
   const [hour, setHour] = useState(21);
 
   const next = () => setStep((s) => Math.min(s + 1, STEPS - 1));
@@ -36,8 +38,12 @@ export default function Onboarding() {
   function saveBuddy(nameIn: string, phone?: string) {
     const n = nameIn.trim();
     if (!n) return;
-    const p = addPerson(n, 1, phone);
-    setBuddy(p.id);
+    if (buddyId) editPerson(buddyId, { name: n, phone });
+    else {
+      const p = addPerson(n, 1, phone);
+      setBuddyId(p.id);
+      setBuddy(p.id);
+    }
     next();
   }
 

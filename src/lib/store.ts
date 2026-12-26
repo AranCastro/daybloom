@@ -6,7 +6,7 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import { AppState as RNAppState, Platform } from 'react-native';
 
-import { addDays, dayKey, fromKey } from '@/lib/dates';
+import { addDays, dayKey, daysBetween, fromKey } from '@/lib/dates';
 import { type DeskCard, NO_CARD } from '@/lib/desk-card';
 import type { DeskDate } from '@/lib/desk-dates';
 import type { DeskFace, DeskFinish, DeskPanel } from '@/lib/desk-faces';
@@ -1175,10 +1175,13 @@ export function ensureRoutines(now: Date = new Date()): boolean {
   return true;
 }
 
-export function addRoutine(input: RoutineInput): Routine {
+/** `steps` go to today's task of the new routine, when it falls today. */
+export function addRoutine(input: RoutineInput, steps: string[] = []): Routine {
   const r: Routine = { ...input, id: newId(), title: input.title.trim(), times: normaliseTimes(input.times), start: input.start ?? dayKey(), createdAt: Date.now() };
   update((s) => ({ routines: [...s.routines, r] }));
   ensureRoutines();
+  const first = steps.length ? state.tasks.find((t) => t.routineId === r.id && !t.done) : undefined;
+  if (first) for (const st of steps) addStep(first.id, st);
   return r;
 }
 
@@ -1208,7 +1211,11 @@ export function editRoutine(id: string, patch: Partial<RoutineInput>): void {
       old.start <= yesterday
         ? [...(old.past ?? []), { until: yesterday, kind: old.kind, weekdays: old.weekdays, every: old.every, start: old.start, times: old.times }].slice(-MAX_PAST)
         : old.past;
-    next = { ...next, start: patch.start ?? (old.start > today ? old.start : today), ...(past ? { past } : {}) };
+    // "Every 14 days" given another time of day keeps its days: it starts on the next one of the old cycle.
+    const sameDays = next.kind === 'interval' && old.kind === 'interval' && next.every === old.every && !!old.every;
+    const into = sameDays ? daysBetween(old.start, today) % (old.every ?? 1) : 0;
+    const from = old.start > today ? old.start : into ? dayKey(addDays(fromKey(today), (old.every ?? 1) - into)) : today;
+    next = { ...next, start: patch.start ?? from, ...(past ? { past } : {}) };
   }
   // Today's answers follow their time of day to its new place in the list; a time taken away loses its answer.
   const moveSlot = (slot: number) => next.times.indexOf(old.times[slot] ?? '');
@@ -1280,7 +1287,7 @@ export function deleteRoutine(id: string, removeToday = false): void {
 export function makeRoutineFrom(taskId: string, input: RoutineInput): Routine {
   const task = state.tasks.find((t) => t.id === taskId);
   if (task && !task.done) update((s) => ({ tasks: s.tasks.filter((t) => t.id !== taskId) }));
-  return addRoutine(input);
+  return addRoutine(input, task?.steps?.filter((x) => !x.done).map((x) => x.title));
 }
 
 /** Removes the finished tasks of one quadrant. Their days keep their calendar shading. */

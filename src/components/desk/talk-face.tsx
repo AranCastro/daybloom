@@ -85,17 +85,20 @@ export function TalkFace({ w, h, now: minute, night, finish, h24, ink, on, butto
   return (
     <View style={[styles.face, { flexDirection: wide ? 'row' : 'column', gap: w * 0.05 }]} pointerEvents="box-none">
       <View style={{ alignItems: 'center', maxWidth: room }} pointerEvents="box-none">
-        <Line size={Math.max(20, Math.min(w, h) * (showButtons ? 0.07 : 0.095))} display style={{ color }}>
-          {title}
-        </Line>
-        <Digits text={text} height={height} finish={tone === 'go' || night ? finish : 'jasmine'} label={`${title} ${text}`} even />
+        {/* Taps go through to the screen behind, which brings the buttons back. */}
+        <View style={{ alignItems: 'center' }} pointerEvents="none">
+          <Line size={Math.max(20, Math.min(w, h) * (showButtons ? 0.07 : 0.095))} display style={{ color }}>
+            {title}
+          </Line>
+          <Digits text={text} height={height} finish={tone === 'go' || night ? finish : 'jasmine'} label={`${title} ${text}`} even />
+        </View>
         {showButtons && (
-          <View style={styles.buttons}>
+          <View style={styles.buttons} pointerEvents="box-none">
             {!talk && TALK_MODES.map((m) => <DeskButton key={m} ink={ink} title={MODE[m]} selected={m === mode} onPress={() => setMode(m)} />)}
           </View>
         )}
         {showButtons && (
-          <View style={styles.buttons}>
+          <View style={styles.buttons} pointerEvents="box-none">
             {!talk && TALK_MINUTES[mode].map((m) => <DeskButton key={m} ink={ink} title={`${m}`} selected={m === minutes[mode]} quiet onPress={() => setMinutes({ ...minutes, [mode]: m })} />)}
             {!talk && <DeskButton ink={ink} main icon="start" title="Start" onPress={() => startTalk(mode, minutes[mode])} />}
             {talk && (

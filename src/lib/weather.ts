@@ -142,9 +142,3 @@ export async function enableLiveWeather(setOn: (on: boolean) => void): Promise<b
   await refreshWeather(false);
   return true;
 }
-
-/** How long ago the reading was taken, for the garden's label. */
-export function ageLabel(at: number, now: number): string {
-  const min = Math.max(0, Math.round((now - at) / 60_000));
-  return min < 2 ? 'just now' : min < 60 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
-}

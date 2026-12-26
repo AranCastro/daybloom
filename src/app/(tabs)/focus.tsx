@@ -78,7 +78,7 @@ export default function FocusScreen() {
   const { width, height } = useWindowDimensions();
   // Leaves room for the session choice and Start above the tab bar on an ordinary phone.
   const ringSize = Math.round(Math.min(RING, Math.min(width, 520) - Spacing.screen * 2, Math.max(240, height * 0.34)));
-  const params = useLocalSearchParams<{ task?: string; preset?: string }>();
+  const params = useLocalSearchParams<{ task?: string; preset?: string; /** Changes with every link, so the same task can be sent twice. */ n?: string }>();
   const active = useAppState((s) => s.focus.active);
   const sessions = useAppState((s) => s.focus.sessions);
   const garden = useAppState((s) => s.garden);
@@ -96,9 +96,13 @@ export default function FocusScreen() {
   const [now, setNow] = useState(() => Date.now());
   const [reward, setReward] = useState<{ flower: FlowerKind; session: FocusSession } | null>(null);
   const [breakOver, setBreakOver] = useState(false);
-  const [preset, setPreset] = useState<FocusPreset>(
-    active?.preset ?? presetFrom(params.preset) ?? (lowToday ? 'gentle' : highEnergy ? 'deep' : defaultPreset),
-  );
+  // The length the user picked holds for the day; until then it follows how today is going and the setting.
+  const [pick, setPick] = useState<{ preset: FocusPreset; day: string } | null>(() => {
+    const first = active?.preset ?? presetFrom(params.preset);
+    return first ? { preset: first, day: todayKey } : null;
+  });
+  const preset: FocusPreset = pick?.day === todayKey ? pick.preset : lowToday ? 'gentle' : highEnergy ? 'deep' : defaultPreset;
+  const setPreset = (p: FocusPreset) => setPick({ preset: p, day: todayKey });
   const [taskId, setTaskId] = useState<string | undefined>(params.task);
   const [allTasks, setAllTasks] = useState(false);
   const [askDnd, setAskDnd] = useState(false);
@@ -108,12 +112,12 @@ export default function FocusScreen() {
   const dark = useIsDark();
 
   // The tab stays mounted, so pick up a preset or task passed later (widget buttons, "Focus on this task").
-  const [seen, setSeen] = useState({ preset: params.preset, task: params.task });
-  if (seen.preset !== params.preset || seen.task !== params.task) {
-    setSeen({ preset: params.preset, task: params.task });
+  const [seen, setSeen] = useState({ preset: params.preset, task: params.task, n: params.n });
+  if (seen.preset !== params.preset || seen.task !== params.task || seen.n !== params.n) {
+    setSeen({ preset: params.preset, task: params.task, n: params.n });
     const linked = presetFrom(params.preset);
     if (!active && linked) setPreset(linked);
-    if (!active && params.task !== seen.task) setTaskId(params.task);
+    if (!active && (params.task !== seen.task || params.n !== seen.n)) setTaskId(params.task);
   }
 
   const running = !!active && active.endAt !== null;
@@ -186,12 +190,14 @@ export default function FocusScreen() {
   const faceSize = Math.round((R - STROKE / 2 - 11) * 2 * (ringSize / BOX));
 
   const today = sessionsOn(sessions, todayKey);
-  const focusTask = tasks.find((x) => x.id === (active?.taskId ?? taskId));
   // The task saved with the finished session (survives the app being closed mid-session).
   const rewardTask = reward?.session.taskId ? tasks.find((x) => x.id === reward.session.taskId) : undefined;
   // Every open task can be focused on, Do first to Later; the first few show until "Show all".
   const allOpen = ([1, 2, 3, 4] as const).flatMap((q) => openTasks(tasks, q));
   const picked = allOpen.find((x) => x.id === taskId);
+  const focusTask = active ? tasks.find((x) => x.id === active.taskId) : picked;
+  // The break that goes with the session that was finished, whatever is chosen here now.
+  const finished = (Object.keys(PRESETS) as FocusPreset[]).find((p) => PRESETS[p].focus === reward?.session.minutes) ?? preset;
   const firstFew = allOpen.slice(0, 6);
   const candidates = allTasks ? allOpen : picked && !firstFew.includes(picked) ? [...firstFew.slice(0, 5), picked] : firstFew;
 
@@ -200,7 +206,7 @@ export default function FocusScreen() {
     setBreakOver(false);
     setReward(null);
     haptic.medium();
-    startFocus(preset, taskId, dnd);
+    startFocus(preset, picked?.id, dnd);
   }
 
   /** Start: asks about Do Not Disturb first when Settings says "Ask" (Android only). */
@@ -228,10 +234,10 @@ export default function FocusScreen() {
           ever={bloomsEver}
           taskTitle={rewardTask && !rewardTask.done ? rewardTask.title : undefined}
           onTaskDone={() => reward.session.taskId && toggleTask(reward.session.taskId)}
-          restMinutes={PRESETS[preset].rest}
+          restMinutes={PRESETS[finished].rest}
           onBreak={() => {
             setReward(null);
-            startBreak(preset);
+            startBreak(finished);
           }}
           onSkip={() => setReward(null)}
         />

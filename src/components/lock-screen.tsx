@@ -13,6 +13,7 @@ import { Backdrop, tap } from '@/components/ui';
 import { Fonts } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { disableLock, PIN_LENGTH, unlockWithBiometric, unlockWithPin, useLock, waitLabel } from '@/lib/app-lock';
+import { cancelFocusAlarm } from '@/lib/reminders';
 import { resetAll } from '@/lib/store';
 
 /** A PIN pad. `onDone` gets each full PIN; return false to shake and clear. */
@@ -128,6 +129,7 @@ export function LockGate() {
     const msg = 'The PIN cannot be recovered. You can erase everything in Daybloom and start again (restore a backup afterwards if you have one).';
     const erase = () => {
       disableLock();
+      void cancelFocusAlarm().catch(() => undefined);
       resetAll();
       router.replace('/onboarding');
     };

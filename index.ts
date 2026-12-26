@@ -12,6 +12,7 @@ import { registerWidgetConfigurationScreen, registerWidgetTaskHandler } from 're
 import { ScreenSaver } from '@/components/desk/screen-saver';
 import { handleNotificationAction, NOTIFICATION_TASK } from '@/lib/notification-checkin';
 import { notifyNudgeReady } from '@/lib/reminders';
+import { syncRoutinesNow } from '@/lib/routine-sync';
 import { flushState, onNudgeReady } from '@/lib/store';
 import { WidgetConfigurationScreen } from '@/widgets/configure';
 import { refreshWidgets } from '@/widgets/sync';
@@ -25,9 +26,14 @@ if (Platform.OS === 'android') {
   TaskManager.defineTask<Notifications.NotificationTaskPayload>(NOTIFICATION_TASK, async ({ data }) => {
     if (data && 'actionIdentifier' in data) {
       const r = data as unknown as { actionIdentifier: string; notification?: { date?: number; request?: { identifier?: string } } };
-      if (await handleNotificationAction(r.actionIdentifier, r.notification?.request?.identifier, r.notification?.date)) await refreshWidgets().catch(() => undefined);
+      const handled = await handleNotificationAction(r.actionIdentifier, r.notification?.request?.identifier, r.notification?.date);
       // Write the check-in before the background task returns and the process may be reclaimed.
       flushState();
+      if (handled) {
+        await refreshWidgets().catch(() => undefined);
+        // With the app closed nothing else moves the reminders on: a task put off to tomorrow, or the next week of a routine.
+        await syncRoutinesNow().catch(() => undefined);
+      }
     }
   });
   void Notifications.registerTaskAsync(NOTIFICATION_TASK).catch(() => undefined);

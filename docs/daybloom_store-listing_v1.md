@@ -71,7 +71,7 @@ Daybloom is not a medical or emergency service. If you are in distress in India,
 | Is data encrypted in transit? | Not applicable: the app transmits no user data. |
 | Can users request deletion? | Yes: Settings → Erase all data, or uninstall. |
 | Data shared with third parties | Approximate location, only with Live weather on, to Open-Meteo (open-meteo.com) for app functionality. Declare: Location → Approximate location, shared, optional, for app functionality (check Play's current Data safety help for the exact wording). The buddy message and flower cards are sent by the user through their own apps. |
-| Backups | The app writes a backup file only when the user asks (or weekly, kept in the app's own storage) and hands it to the share menu; it uploads nothing itself. Android's own Google backup (`allowBackup`) may copy app data to the user's Google account. Check Play's current Data safety help on how to declare Android backup before submitting; the privacy policy already describes it. |
+| Backups | The app writes a backup file only when the user asks (or weekly, kept in the app's own storage) and hands it to the share menu; it uploads nothing itself. Android's own Google backup is switched off (`allowBackup: false`), as the privacy policy says. |
 
 ## Other Play Console declarations (before any release, including testing tracks)
 

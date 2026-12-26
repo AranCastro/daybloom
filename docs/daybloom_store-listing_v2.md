@@ -1,4 +1,4 @@
-# Daybloom: Mood & Garden — Google Play Store Listing (v2, app 3.2)
+# Daybloom: Mood & Garden — Google Play Store Listing (v2, app 4.4)
 
 Replaces `daybloom_store-listing_v1.md`, which described version 2.2 and said the app sends nothing over the internet (no longer true since Live weather).
 
@@ -26,7 +26,7 @@ ONE TAP A DAY
 Choose how today feels, from Bright to Heavy. Add a few feelings if you like, from twenty everyday words or your own word with your own emoji. Write small notes about the day, good or hard. Your streak allows a rest day, so one missed day does not undo a good week.
 
 A GARDEN THAT GROWS WITH YOU
-Checking in, finishing a task, a focus session, a short game or reaching out to someone each grows a flower. Collect twelve kinds, including the rare Neelakurinji, and a Golden Lotus every twentieth bloom. The garden follows the time of day and the season, and, if you switch on Live weather, the weather where you are.
+Checking in, finishing a task, a focus session, a minute of breathing or reaching out to someone each grows a flower. Collect twelve kinds, including the rare Neelakurinji, and a Golden Lotus every twentieth bloom. The garden follows the time of day and the season, and, if you switch on Live weather, the weather where you are.
 
 PLAN WITH THE EISENHOWER MATRIX
 Sort tasks into Do first, Schedule, Delegate and Later. Mark how much effort each takes, from Quick to Deep work; on a low-energy morning the matrix shows only what you can carry. Split big tasks into steps and get credit for each day you work on them.
@@ -40,8 +40,11 @@ Gentle 15, Classic 25 or Deep 50-minute sessions with breaks, and seven focus so
 YOUR CIRCLE AND A GENTLE NUDGE
 Sort the people you trust by how close they are and how you like to reach them. On a low day Daybloom suggests one person to call and one to message. After a few low days in a row, one tap prepares a message to your chosen buddy on SMS or WhatsApp; you press Send.
 
-CALM GAMES AND SMALL JOYS
-Breathe, Bubble Pop, Pair Up and Colour Clash, with one picked for today's mood. A jar of good days that hands your own words back on a heavy day. Thottam, where you arrange your flowers into a Poo Kolam for Onam, Diwali or Pongal. Send a flower card to someone on WhatsApp.
+A DESK CLOCK WORTH KEEPING ON
+Stand the phone on its side and it becomes a clock: a dual screen, the Earth with day and night as they are now, world clocks, a timer for talks and classes, a countdown to what is coming, or your own card with a QR code. It can also be your phone's screen saver.
+
+BREATHE, AND SMALL JOYS
+A minute of paced breathing when the day is heavy. A jar of good days that hands your own words back on a heavy day. Thottam, where you arrange your flowers into a Poo Kolam for Onam, Diwali or Pongal. Send a flower card to someone on WhatsApp.
 
 HOME SCREEN WIDGETS
 Eight widgets, light or dark, as transparent as you like: the full matrix, today's tasks with a lock and undo, one-tap check-in, the garden, your streak, a Pomodoro you can start and pause, and your circle.

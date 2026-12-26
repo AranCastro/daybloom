@@ -41,7 +41,6 @@ export type IconName =
   | 'mute'
   | 'fingerprint'
   | 'tag'
-  | 'info'
   | 'tanpura'
   | 'sunrise'
   | 'dusk'
@@ -209,12 +208,6 @@ export function Icon({ name, size = 22, color, strokeWidth = 1.8, fill = 'none' 
         <>
           <Path d="M3.5 12.2V4.5a1 1 0 011-1h7.7a1 1 0 01.7.3l8 8a1 1 0 010 1.4l-7.7 7.7a1 1 0 01-1.4 0l-8-8a1 1 0 01-.3-.7z" {...p} />
           <Circle cx={8} cy={8} r={1.3} {...p} />
-        </>
-      )}
-      {name === 'info' && (
-        <>
-          <Circle cx={12} cy={12} r={8.5} {...p} />
-          <Path d="M12 11v5.5M12 7.8v.2" {...p} />
         </>
       )}
       {name === 'tanpura' && (

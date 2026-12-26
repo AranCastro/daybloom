@@ -40,6 +40,7 @@ import {
   editRoutine,
   editTask,
   getRoutine,
+  getState,
   hapticsOn,
   logProgress,
   makeRoutineFrom,
@@ -338,7 +339,8 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
   const [q, setQ] = useState<Quadrant>(routine?.quadrant ?? task?.quadrant ?? defaultQuadrant);
   const [ownDue, setDue] = useState<string | undefined>(task ? task.due : defaultDue);
   const [ownAt, setAt] = useState<string | undefined>(task?.routineId ? undefined : task?.at);
-  const due = read?.due ?? ownDue;
+  // A time typed without a day keeps the day already chosen; for today it may mean tomorrow, once it has passed.
+  const due = read?.guessed && ownDue && ownDue !== today ? ownDue : (read?.due ?? ownDue);
   const at = due ? (read?.at ?? ownAt) : undefined;
   const [picking, setPicking] = useState(false);
   const [effort, setEffort] = useState<Effort | undefined>(routine ? routine.effort : task?.effort);
@@ -376,7 +378,7 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
       };
       if (routine) editRoutine(routine.id, input);
       else if (task) makeRoutineFrom(task.id, input);
-      else addRoutine(input);
+      else addRoutine(input, draftSteps);
       // Asks for notification permission the first time a reminder is switched on.
       if (repeat.remind) void syncRoutinesNow(true);
       if (hapticsOn()) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -384,9 +386,11 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
       return;
     }
     // Switched back to One time: the routine stops, and today's task of it stays as an ordinary task.
+    // Opened from the Routines page there is no task yet: today's open one takes the edit, or a new one is added.
+    const target = task ?? (routine && getState().tasks.find((x) => x.routineId === routine.id && x.due === today && !x.done));
     if (routine) deleteRoutine(routine.id);
-    if (task) editTask(task.id, { title: clean, quadrant: q, due, effort, at });
-    else if (!routine) {
+    if (target) editTask(target.id, { title: clean, quadrant: q, due, effort, at });
+    else {
       const created = addTask(clean, q, due, effort, at);
       for (const st of draftSteps) addStep(created.id, st);
     }
@@ -576,7 +580,7 @@ function SheetBody({ onClose, task, defaultQuadrant = 1, defaultDue, routine: ro
               kind="secondary"
               onPress={() => {
                 onClose();
-                router.push({ pathname: '/focus', params: { task: task.id } });
+                router.push({ pathname: '/focus', params: { task: task.id, n: String(Date.now()) } });
               }}
             />
           )}

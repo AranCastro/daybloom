@@ -248,7 +248,7 @@ export default function DeskClock() {
   const setup = () => (touch(), router.push('/desk-setup'));
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onTouchStart={touch}>
       <ScrollView
         ref={pager}
         horizontal

@@ -34,6 +34,26 @@ weather following the phone, and Thottam now says Poo Kolam.
   ticked, "I worked on it today", or a focus session on that task) grows one flower at the task's rare odds, and those
   flowers stay even if the task is unticked later; the full effort reward still comes when the task is finished. On a
   low- or medium-energy day, a big task with open steps stays in the matrix, because only its next step is asked.
+- **4.4: a desk clock for work, a day that blooms, and a simpler app.**
+  - *Desk clock* (`src/app/desk-clock.tsx`, set up in `src/app/desk-setup.tsx`): ten faces that can be ordered or left
+    out. New ones: **Dual screen** (two halves, each swiped up or down through dial, digits, month, sun and moon,
+    weather, tasks and streak), **Earth** (the globe with day and night as they are now, sunrise and sunset, up to four
+    world clocks), **Talk timer** (talk, class break or stopwatch; the whole screen changes colour near the end),
+    **Countdown** (days left to dates and later tasks) and **My card** (name and QR codes for a website, ORCID or
+    contact). *Follow the day* changes the face as the hours pass. The next alarm shows at night.
+  - *Screen saver* (`modules/daybloom-standby`, `src/components/desk/screen-saver.tsx`): the clock can start by itself
+    while the phone charges. It never shows names or tasks.
+  - *Earth:* positions are worked out on the phone from the date (`src/lib/earth.ts`, WGS 84, EPSG:4326); the surface is
+    NASA Blue Marble and Black Marble, drawn by `scripts/3d/globe.py`.
+  - *Day bloom:* a flower on Today that opens with the check-in, each task and a focus session (`dayBloom` in
+    `src/lib/day-glance.ts`). Rows that repeated each other on Today are gone.
+  - *Removed:* the Play tab with Bubble Pop, Pair Up and Colour Clash. **Breathe** stays: on Today after a Low or Heavy
+    check-in, in the focus break and in the garden. Flowers and scores from the games are kept.
+  - *Fixes from an audit* (`__tests__/v44-fixes.test.ts`): a reminder put off to tomorrow is set even with the app
+    closed; a timed task ticked on a widget is no longer reminded about; "tonight at 7" is 7 pm; a routine's new time
+    keeps its days; the Backup card no longer promises Android's own backup, which is off.
+  - *Phone check* (`.github/workflows/phone-check.yml`): each push to a `claude/` branch opens the clock and the screen
+    saver on an Android emulator and fails if anything crashes.
 - **4.3: quick add, search, task times, and a faster, safer app.**
   - *Quick add* (`src/lib/quick-add.ts`): "Pay rent tomorrow 6 pm" sets the day and time, and "Read news every morning"
     makes a routine. The sheet shows what was understood; × keeps the words as typed.
@@ -43,7 +63,7 @@ weather following the phone, and Thottam now says Poo Kolam.
     opened (`hold-when-hidden.tsx`), and saving waits until the screen has answered the tap.
   - *Safety:* a screen that fails shows Try again in its own place. If the saved data is damaged, its text is put aside
     and the newest weekly copy is offered.
-  - *More 3D:* badges, streak flame, bubbles and the home-screen widgets. Today's mood ball leans towards the finger.
+  - *More 3D:* badges, streak flame and the home-screen widgets. Today's mood ball leans towards the finger.
 - **4.2: desk clock and 3D art.**
   - *Desk clock* (`src/app/desk-clock.tsx`, faces in `src/components/desk`): the phone on its side, on a stand or charger.
     Five faces to swipe through: a flower that opens one petal an hour with a bee as the minute hand, large numerals, the
@@ -192,12 +212,7 @@ weather following the phone, and Thottam now says Poo Kolam.
   Call anytime, Quick call, Message first, Light chat. On a Low or Heavy day, Today suggests one person to
   call and one to message (least recently reached first), with one-tap Call, SMS and WhatsApp.
 
-- **Play.** Four short games, one picked for today's mood:
-  - Breathe (Heavy): Calm 4-2-6, Box 4-4-4-4 or Unwind 4-7-8, with a session progress ring.
-  - Bubble Pop (Low): Zen (untimed) or a 60-second dash; rare golden bubbles are worth 5.
-  - Pair Up (Okay): Easy, Normal or Hard memory board with 3D flips, timer and star rating.
-  - Colour Clash (Good or Bright): 30 s word-colour challenge with streak multipliers and shuffling keys.
-  Answers and pops register on touch-down, so quick taps are never lost. Best scores are kept.
+- **Breathe.** Calm 4-2-6, Box 4-4-4-4 or Unwind 4-7-8, with a ring for the session. The first of the day grows a flower.
 
 - **Focus timer (Pomodoro)**, its own tab in the menu. Gentle 15/3, Classic 25/5 or Deep 50/10 (Gentle is suggested on a low day),
   optionally linked to a task. The timer is stored as an end time, so it stays right when the app is
@@ -212,8 +227,8 @@ weather following the phone, and Thottam now says Poo Kolam.
   are kept even if a streak ends.
 
 - **One garden for everything.** Every activity grows a flower in the same garden: the daily check-in
-  (one a day), each finished task (unticking takes it back), each focus session, the first finish of each
-  game per day, reaching out to someone (one a day) and every badge (always rare). Golden Lotus every 20th
+  (one a day), each finished task (unticking takes it back), each focus session, the first Breathe
+  of the day, reaching out to someone (one a day) and every badge (always rare). Golden Lotus every 20th
   bloom. A toast announces each bloom anywhere in the app; Today shows today's blooms; the **Garden tab**
   (formerly Journey) holds the illustrated garden, "ways to grow today", latest blooms, the 12-flower
   collection, badges and the mood journal.
@@ -247,13 +262,12 @@ weather following the phone, and Thottam now says Poo Kolam.
   from Drive or the phone (JSON or text, up to 25 MB), shows what it contains and asks before replacing
   anything; damaged entries in the file are left out rather than restored. **Weekly backup** (on
   by default) keeps a fresh backup in the app's storage every week (the last four are kept) and shows a
-  "Save to Drive" card on Today. Android's own Google backup (`allowBackup`) also includes the app's data.
+  "Save to Drive" card on Today. Android's own Google backup is switched off (`allowBackup: false`), so a saved file is the only copy.
   Code: `src/lib/backup-core.ts` (file format and checks), `src/lib/backup.ts` / `backup.web.ts`,
   `src/components/backup.tsx`.
 
 Moods, tasks, people, scores, focus sessions, badges and the garden are stored on the phone. They leave it only
-in a backup file the user chooses to save, or through Android's own Google backup when that is switched on in
-the phone's settings. The app itself sends nothing over the internet; the buddy message is sent by the user from SMS or WhatsApp.
+in a backup file the user chooses to save (Android's own Google backup leaves Daybloom out). The app itself sends nothing over the internet; the buddy message is sent by the user from SMS or WhatsApp.
 
 Built with Expo SDK 57 (React Native 0.86, Expo Router, TypeScript).
 
@@ -359,14 +373,14 @@ src/app/                  screens (Expo Router)
   quadrant/[q].tsx        one quadrant in full, with completed tasks and Arrange (up/down)
   calendar.tsx            month calendar of due tasks; tasks, mood and flowers for a chosen day
   (tabs)/journey.tsx      Garden tab: garden bed, ways to grow, collection, badges, mood journal
-  (tabs)/play.tsx         Play: today's game pick and all four games
-  game/[id].tsx           full-screen game (breathe, bubbles, memory, colours)
+  breathe.tsx             paced breathing
+  desk-clock.tsx          desk clock; desk-setup.tsx sets it up
   (tabs)/circle.tsx       People: circle matrix, buddy (chosen or automatic), nudge history
   settings.tsx            name, reminder, threshold, privacy, erase (gear on Today)
   widgets.tsx             widget gallery: live previews and "Add to home screen"
   badges.tsx              streak, rest days and badge collection
 src/components/           design system: text, buttons, cards, icons, mood orb, tab bar
-src/components/games/     the four games and their shared frame
+src/components/desk/      faces of the desk clock and the screen saver
 src/widgets/              Android home-screen widgets: layouts, data, background tap handler, sync
 src/lib/                  state store (moods, tasks), nudge rule, quadrants, reach (call/SMS/WhatsApp), reminders, dates
 assets/images/            app icon, adaptive icon, splash

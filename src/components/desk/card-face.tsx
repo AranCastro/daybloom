@@ -68,14 +68,14 @@ export function CardFace({ w, h, night, ink }: Pick<FaceProps, 'w' | 'h' | 'nigh
           </View>
         </View>
         {codes.length > 1 && (
-          <View style={[styles.links, { justifyContent: align }]}>
+          <View style={[styles.links, { justifyContent: align }]} pointerEvents="box-none">
             {codes.map((x, i) => (
               <DeskButton key={`${i}${x.label}`} ink={ink} title={x.label} selected={x === code} onPress={() => setAt(i)} />
             ))}
           </View>
         )}
         {!own && (
-          <View style={[styles.links, { justifyContent: align, alignItems: 'center' }]}>
+          <View style={[styles.links, { justifyContent: align, alignItems: 'center' }]} pointerEvents="box-none">
             <DeskButton ink={ink} main title="Make your own card" onPress={() => router.push('/desk-setup')} />
             <Line size={14} style={{ color: ink.soft }}>
               This one is an example

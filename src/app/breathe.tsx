@@ -168,7 +168,6 @@ export default function Breathe() {
             value={`${pattern.rounds}`}
             unit="rounds"
             line="Well done. Notice how your body feels now."
-            color={color}
             stats={[
               { label: 'Minutes', value: (total / 60).toFixed(1) },
               { label: 'Sessions', value: `${sessions}` },

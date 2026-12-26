@@ -110,8 +110,8 @@ export function BackupCard() {
             />
           </View>
           <Text variant="small" color="textMuted">
-            Your phone’s own Google backup (Settings › Google › Backup) also includes Daybloom, and restores it when you
-            reinstall or move to a new phone.
+            Your phone’s own Google backup does not include Daybloom. A backup file saved to Drive is what brings your
+            garden back after a reinstall or on a new phone.
           </Text>
         </>
       )}

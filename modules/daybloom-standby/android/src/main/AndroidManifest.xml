@@ -1,10 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application>
-    <!-- The desk clock as a screen saver. Only the system can start it (BIND_DREAM_SERVICE). -->
+    <!-- The desk clock as a screen saver. Only the system can start it (BIND_DREAM_SERVICE). Its icon is the app's own. -->
     <service
       android:name="online.draran.daybloom.standby.StandbyDreamService"
       android:exported="true"
-      android:icon="@mipmap/ic_launcher"
       android:label="@string/daybloom_standby_label"
       android:permission="android.permission.BIND_DREAM_SERVICE">
       <intent-filter>

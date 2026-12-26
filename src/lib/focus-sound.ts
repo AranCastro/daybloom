@@ -94,10 +94,6 @@ export function setSoundVolume(volume: number) {
   if (player) player.volume = volume;
 }
 
-export function nowPlaying(): SoundId | null {
-  return playing;
-}
-
 /**
  * Keeps the sound in step with the focus timer: plays while a focus session runs (not during
  * breaks or pauses) and stops when it ends. Returns a stop function.

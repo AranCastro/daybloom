@@ -66,7 +66,8 @@ export default function Journey() {
   const monthKeys = cells.filter(Boolean).map((d) => dayKey(d as Date));
   const logged = monthKeys.filter((k) => checkins[k] !== undefined);
   const moodTags = useAppState((s) => s.moodTags);
-  const top = topTags(moodTags, monthKeys, 5);
+  const customMoods = useAppState((s) => s.customMoods);
+  const top = topTags(moodTags, monthKeys, 5, customMoods);
   const counts = MOODS.map((m) => ({ mood: m, n: logged.filter((k) => checkins[k] === m.value).length }));
   const streak = streakInfo(checkins, today).current;
   const earned = useAppState((s) => s.badges);
